@@ -1,0 +1,438 @@
+/*
+ * Button: a small raised sheet with one state order.
+ * pressed (sinks into the well) < rest (raised) < hover (raised-hover, lifted by half a pixel).
+ * State reads through light and depth, never through hue. Its edge is a half-pixel contour.
+ */
+@layer components.ui {
+  /*
+   * A <button> brings margins of its own, which the button takes away with no weight: a part that places a btn
+   * by its margins (a carousel's arrows, a transcript's way back) keeps them, whatever loads first.
+   */
+  :where(.btn) {
+    margin: 0;
+  }
+
+  .btn {
+    --btn-height: 2.375rem;
+    --btn-padding-x: 1rem;
+    --btn-gap: .5rem;
+    --btn-font-size: var(--font-size-control);
+    --btn-radius: var(--radius-button, var(--radius-control));
+    --btn-lift: var(--lift);
+    /* How far a hanging button reaches into the padding: as far as its glyph stands in from its box. */
+    --btn-hang: calc(-1 * var(--btn-padding-x));
+    --icon-size: 1rem;
+    touch-action: manipulation;
+    /* A 24px-grid icon has about 3px of air inside its box; pull 2px of it into the padding and gap. */
+    --icon-offset: -.125rem;
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: var(--btn-gap);
+    min-height: var(--btn-height);
+    max-width: 100%;
+    /*
+     * A one-line label is centred by the height alone; the 3px above and below only show when a long or translated
+     * label wraps, so its lines never touch the edge. 3px keeps the shortest button that holds a label (24px) as it is.
+     */
+    padding: .1875rem var(--btn-padding-x);
+    border: 0;
+    border-radius: calc(var(--btn-radius) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    @apply --surface-sheet;
+    color: var(--color-text-strong);
+    box-shadow: var(--shadow-raised);
+    font: var(--font-weight-control) var(--btn-font-size)/1.2 var(--font-family-sans);
+    font-feature-settings: inherit;
+    letter-spacing: 0;
+    text-align: center;
+    text-decoration: none;
+    /*
+     * A label that wraps breaks into lines of even length, not one word left alone on the last. A word longer than
+     * the button breaks too, but only where it would overflow: `anywhere` would also let every letter count as a
+     * break in the button's min-content width, so a row sized to its content (a ticket's stub) cut "Redeem" in two.
+     */
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    appearance: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+    /*
+     * Backgrounds swap instantly. A gradient cannot interpolate, so transitioning background from a
+     * gradient face to a pressed color would fade from a transparent background-color and flash.
+     */
+    transition-property: box-shadow, translate, color;
+    transition-duration: var(--duration-quick);
+    transition-timing-function: var(--easing-glide);
+    /* On a <summary>: no disclosure marker beside the label. */
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    @media (hover: hover) {
+      &:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+        translate: 0 calc(-1 * var(--btn-lift));
+        box-shadow: var(--shadow-raised-hover);
+      }
+    }
+
+    &:active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+      translate: 0 var(--btn-lift);
+      background: var(--color-surface-inset);
+      box-shadow: var(--shadow-pressed);
+      transition-duration: var(--duration-press);
+    }
+
+    &:focus-visible {
+      @apply --focus-ring;
+    }
+
+    &:is(:disabled, [aria-disabled="true"]) {
+      background: var(--color-surface-inset);
+      color: var(--color-text-disabled);
+      box-shadow: var(--shadow-flat);
+      cursor: not-allowed;
+    }
+
+    /* Busy keeps the label and shows a spinner beside it; the button stops responding. */
+    &[aria-busy="true"] {
+      cursor: progress;
+    }
+
+    /*
+     * Extra small, 28px: an action inside a compact holder, a toast, an alert or a row of a table or a list. Its
+     * holder's first line is 20px in 12px of padding, so a 28px face centered on that line stands 8px from the
+     * top, and 8px from the end makes its chip concentric with the holder's corner, which a 32px face cannot do.
+     * It is not a size of the control row: no field is 28px, so it does not stand beside one.
+     */
+    &.btn-xs {
+      --btn-height: 1.75rem;
+      --btn-padding-x: .625rem;
+      --btn-gap: .3125rem;
+      --btn-font-size: var(--font-size-caption);
+      --btn-radius: calc(var(--radius-button-sm, var(--radius-control-sm)) - .0625rem);
+      --icon-size: .875rem;
+      --icon-offset: -.0625rem;
+    }
+
+    &.btn-sm {
+      --btn-height: 2rem;
+      --btn-padding-x: .75rem;
+      --btn-gap: .375rem;
+      --btn-font-size: var(--font-size-meta);
+      --btn-radius: var(--radius-button-sm, var(--radius-control-sm));
+      --icon-size: .875rem;
+      --icon-offset: -.0625rem;
+    }
+
+    &.btn-lg {
+      --btn-height: 2.75rem;
+      --btn-padding-x: 1.25rem;
+      --btn-gap: .5rem;
+      --btn-font-size: var(--font-size-title);
+      --btn-radius: var(--radius-button-lg, var(--radius-control-lg));
+      --icon-size: 1.125rem;
+    }
+
+    /* A square button for one icon; give it an accessible name. */
+    &.btn-square {
+      --btn-hang: calc((var(--icon-size) - var(--btn-height)) / 2);
+      width: var(--btn-height);
+      padding: 0;
+    }
+
+    /*
+     * Hang: a quiet button at the start or the end of a bar or a header with no contour draws only its glyph at rest,
+     * so its box reaches into the padding by its own and the glyph meets the edge the words beside and below it
+     * start on. Only its hover chip shows past that edge. In a holder with a contour, keep the even inset instead.
+     */
+    /*
+     * A button is never wider than its holder, and a holder that fits its contents is as wide as the button less
+     * the hang: alone in such a holder, a square button was squeezed by exactly what it hung. A hanging button
+     * may be wider than its holder by its hang.
+     */
+    &.btn-hang-start {
+      max-width: calc(100% - var(--btn-hang));
+      margin-inline-start: var(--btn-hang);
+    }
+
+    &.btn-hang-end {
+      max-width: calc(100% - var(--btn-hang));
+      margin-inline-end: var(--btn-hang);
+    }
+
+    /* A round end reads tighter than a flat one, so the pill takes 2px more inline space. */
+    &.btn-pill {
+      --btn-radius: 999px;
+      /* A pill's end is a true half circle. */
+      corner-shape: round;
+      --btn-hang: calc(-1 * var(--btn-padding-x) - 2px);
+      padding-inline: calc(var(--btn-padding-x) + 2px);
+
+      &.btn-square {
+        --btn-hang: calc((var(--icon-size) - var(--btn-height)) / 2);
+        padding: 0;
+      }
+    }
+
+    /*
+     * Primary: ink on moonstone, pearl on obsidian. Its body is its own edge: a hairline one step darker than
+     * the face, a line of light along the top and a soft turn at the bottom, with no drawn outline.
+     */
+    &.btn-primary {
+      @apply --on-ink;
+      color: var(--color-text-inverse);
+      @apply --control-ink;
+
+      @media (hover: hover) {
+        &:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+          @apply --control-ink-hover;
+        }
+      }
+
+      &:active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+        @apply --control-ink-pressed;
+      }
+
+      &:is(:disabled, [aria-disabled="true"]) {
+        background: var(--color-surface-inset);
+        color: var(--color-text-disabled);
+        box-shadow: var(--shadow-flat);
+      }
+    }
+
+    /*
+     * Quiet: no material until touched, for toolbars, headers and dense rows.
+     * On a surface of ink a pearl sheet or a well would be a light patch with the ink's own words on it, which
+     * vanish, so a surface of ink sets --btn-quiet-ink, --btn-quiet-ink-strong, --btn-quiet-tone,
+     * --btn-quiet-tone-pressed and --btn-quiet-shadow with @apply --on-ink: the button rests in a quieter step of
+     * that surface's ink and is a tint of it under the pointer and pressed, with no shadow. Elsewhere they are unset.
+     */
+    &.btn-quiet {
+      background: transparent;
+      color: var(--btn-quiet-ink, var(--color-text-muted));
+      box-shadow: none;
+
+      /*
+       * Pressed, a quiet button is a well in strong ink, as every button is: the hover rule below steps aside for
+       * the press, which it once outweighed, so a held tool kept its raised sheet under the pointer.
+       */
+      &:active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+        background: var(--btn-quiet-tone-pressed, var(--color-surface-inset));
+        color: var(--btn-quiet-ink-strong, var(--color-text-strong));
+        box-shadow: var(--btn-quiet-shadow, var(--shadow-pressed));
+      }
+
+      /*
+       * A quiet button that is on (below) stays in its well under the pointer too, so its state never reads as off.
+       * The face under the pointer is --surface-sheet, written out so a surface of ink can give its tint instead.
+       */
+      @media (hover: hover) {
+        &:hover:not(:active, :disabled, [aria-disabled="true"], [aria-busy="true"], [aria-pressed="true"], [aria-current="page"], :has(+ .menu:popover-open, + .popover:popover-open)) {
+          translate: none;
+          background: var(--btn-quiet-tone, linear-gradient(180deg, var(--color-surface-raised), var(--color-surface-raised-low)) var(--color-surface-raised-low));
+          color: var(--btn-quiet-ink-strong, var(--color-text-strong));
+          box-shadow: var(--btn-quiet-shadow, var(--shadow-raised));
+        }
+      }
+
+      /*
+       * A toggle that is on, the current page in a row of page links, or a button whose menu or popover
+       * is open right after it stays sunk into a well.
+       */
+      &:is([aria-pressed="true"], [aria-current="page"], :has(+ .menu:popover-open, + .popover:popover-open)) {
+        background: var(--btn-quiet-tone-pressed, var(--color-surface-inset));
+        color: var(--btn-quiet-ink-strong, var(--color-text-strong));
+        box-shadow: var(--btn-quiet-shadow, var(--shadow-pressed));
+
+        @media (hover: hover) {
+          &:hover {
+            translate: none;
+          }
+        }
+
+        /* On and disabled: the well stays, so the state still reads, flat and in disabled ink. */
+        &:is(:disabled, [aria-disabled="true"]) {
+          color: var(--color-text-disabled);
+          box-shadow: var(--shadow-flat);
+        }
+      }
+
+      /* Its muted ink would otherwise win over the disabled one, and a disabled quiet button would look ready. */
+      &:is(:disabled, [aria-disabled="true"]) {
+        background: transparent;
+        color: var(--color-text-disabled);
+        box-shadow: none;
+      }
+
+      /* Danger keeps its status ink under the pointer and in its well, where the strong ink above would win. */
+      &.btn-danger:not(:disabled, [aria-disabled="true"]) {
+        @media (hover: hover) {
+          &:hover:not([aria-busy="true"], [aria-pressed="true"], [aria-current="page"], :has(+ .menu:popover-open, + .popover:popover-open)) {
+            color: var(--color-danger);
+          }
+        }
+
+        &:is([aria-pressed="true"], [aria-current="page"], :has(+ .menu:popover-open, + .popover:popover-open)) {
+          color: var(--color-danger);
+        }
+      }
+    }
+
+    /* Danger: the same raised material, with the status ink on its label. */
+    &.btn-danger:not(:disabled, [aria-disabled="true"]) {
+      color: var(--color-danger);
+    }
+
+    /*
+     * A toned face: one hue for the whole button. The face, its edge, the light on it and the glow under it
+     * are all mixed from --tone by the theme's --control-tone, so the two variants below share one recipe.
+     * Brand is the one hued control, at most one per view, and follows whatever --color-brand is.
+     * A primary that is also danger is the confirming button of a destructive act: the hue says what the
+     * word already says, and the rest of the interface stays in ink.
+     */
+    &.btn-brand {
+      --tone: var(--color-brand);
+      --tone-ink: var(--color-brand-ink);
+    }
+
+    &.btn-primary.btn-danger {
+      --tone: var(--color-danger);
+      --tone-ink: var(--color-text-inverse);
+    }
+
+    &:is(.btn-brand, .btn-primary.btn-danger) {
+      @apply --on-ink;
+      @apply --control-tone;
+
+      @media (hover: hover) {
+        &:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+          @apply --control-tone-hover;
+        }
+      }
+
+      &:active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+        @apply --control-tone-pressed;
+      }
+
+      &:is(:disabled, [aria-disabled="true"]) {
+        background: var(--color-surface-inset);
+        color: var(--color-text-disabled);
+        box-shadow: var(--shadow-flat);
+      }
+    }
+
+    /* On touch the target reaches 44px around the button; the button keeps the size it was given. */
+    @media (pointer: coarse) {
+      &::after {
+        @apply --touch-target;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      --btn-lift: 0px;
+    }
+
+    /* Shadows disappear in forced colors; an outline keeps the edge without moving layout. */
+    @media (forced-colors: active) {
+      outline: 1px solid ButtonText;
+      outline-offset: -1px;
+
+      /* The well of a quiet toggle that is on is gone with its shadow: a firmer outline in the highlight keeps it. */
+      &.btn-quiet:is([aria-pressed="true"], [aria-current="page"], :has(+ .menu:popover-open, + .popover:popover-open)):not(:focus-visible) {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+
+        &:is(:disabled, [aria-disabled="true"]) {
+          outline-color: GrayText;
+        }
+      }
+
+      &:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+      }
+
+      &:is(:disabled, [aria-disabled="true"]) {
+        outline-color: GrayText;
+        color: GrayText;
+      }
+    }
+  }
+
+  /*
+   * Button group: related actions that share one outer shape. Each button keeps its own material; the group
+   * squares the corners that meet and lets neighboring contours overlap into one seam. A button in a group
+   * does not lift on its own, and the one in use paints over its neighbors.
+   */
+  .btn-group {
+    display: inline-flex;
+    max-width: 100%;
+    isolation: isolate;
+    vertical-align: middle;
+
+    .btn {
+      --btn-lift: 0px;
+      flex-shrink: 1;
+
+      &:not(:first-child) {
+        margin-inline-start: .5px;
+        border-start-start-radius: 0;
+        border-end-start-radius: 0;
+      }
+
+      &:not(:last-child) {
+        border-start-end-radius: 0;
+        border-end-end-radius: 0;
+      }
+
+      /*
+       * The group's ends are its first and last buttons, not its first and last nodes: a split button's menu is a
+       * popover after its last button and takes no room in the row. Where the browser can count only the buttons,
+       * the outer corners stay round however the group's markup ends.
+       */
+      &:nth-child(1 of .btn:not([hidden])) {
+        margin-inline-start: 0;
+        border-start-start-radius: calc(var(--btn-radius) * var(--corner-scale));
+        border-end-start-radius: calc(var(--btn-radius) * var(--corner-scale));
+      }
+
+      &:nth-last-child(1 of .btn:not([hidden])) {
+        border-start-end-radius: calc(var(--btn-radius) * var(--corner-scale));
+        border-end-end-radius: calc(var(--btn-radius) * var(--corner-scale));
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          z-index: 1;
+        }
+      }
+
+      /* A finger presses without hovering first: the pressed button's well paints over the seam it shares too. */
+      &:active {
+        z-index: 1;
+      }
+
+      &:focus-visible {
+        z-index: 2;
+      }
+
+      /* Joined buttons meet edge to edge, so on touch a target grows only above and below. */
+      @media (pointer: coarse) {
+        &::after {
+          @apply --touch-target-block;
+        }
+      }
+    }
+  }
+
+  :is(.btn, .btn-group)[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

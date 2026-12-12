@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useState } from 'react'
+import CameraIcon from '@master/icons-react/native/20/soft/camera'
+import TrophyIcon from '@master/icons-react/native/20/soft/trophy'
+import HeartIcon from '@master/icons-react/native/20/soft/heart-pulse'
+import UsersIcon from '@master/icons-react/native/20/soft/users'
+import RefreshIcon from '@master/icons-react/native/20/soft/refresh'
+import { initials } from './lib/colors.js'
+import { store } from './lib/store/index.js'
+import { CheckIn } from './views/CheckIn.jsx'
+import { Leaderboard } from './views/Leaderboard.jsx'
+import { Body } from './views/Body.jsx'
+import { Friends } from './views/Friends.jsx'
+import { Auth, NamePrompt } from './views/Auth.jsx'
+
+const TABS = [
+  { id: 'checkin', label: '打卡', Icon: CameraIcon },
+  { id: 'board', label: '排行', Icon: TrophyIcon },
+  { id: 'body', label: '身體', Icon: HeartIcon },
+  { id: 'friends', label: '朋友', Icon: UsersIcon },
+]
+
+export function App() {
+  const [session, setSession] = useState(undefined)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [tab, setTab] = useState(() => TABS.some(t => t.id === location.hash.slice(1)) ? location.hash.slice(1) : 'checkin')
+
+  useEffect(() => {
+    store.getSession().then(setSession)
+    return store.onAuth(setSession)
+  }, [])
+
+  const reload = useCallback(async () => {
+    try {
+      const me = await store.getMe()
+      if (me.needsName) { setData({ me }); return }
+      const [group, checkins, inbody] = await Promise.all([store.getGroup(), store.listCheckins(), store.listInbody()])
+      const color = group?.members.find(m => m.id === me.id)?.color || me.color
+      setData({ me: { ...me, color }, group, checkins, inbody })
+      setError('')
+    } catch (err) {
+      setError(err.message || '資料載入失敗')
+    }
+  }, [])
+
+  useEffect(() => { if (session) reload(); else setData(null) }, [session, reload])
+
+  function go(id) { setTab(id); history.replaceState(null, '', `#${id}`); window.scrollTo(0, 0) }
+
+  if (session === undefined) return <div className="app"><p className="loading fg-text-muted">載入中…</p></div>
+  if (!session) return <div className="app"><Auth store={store} /></div>
+  if (error && !data) return (
+    <div className="app">
+      <main className="app-main">
+        <div className="alert alert-danger" role="alert">
+          <div className="alert-body"><p className="alert-title">資料沒有載入</p><p className="alert-description">{error}</p></div>
+          <button type="button" className="btn btn-xs" onClick={reload}>再試一次</button>
+        </div>
+      </main>
+    </div>
+  )
+  if (!data) return <div className="app"><p className="loading fg-text-muted">載入中…</p></div>
+  if (data.me.needsName) return <div className="app"><NamePrompt store={store} onDone={reload} /></div>
+
+  const props = { store, me: data.me, group: data.group, checkins: data.checkins, reload }
+  const title = TABS.find(t => t.id === tab).label
+  return (
+    <div className="app">
+      <div className="topbar">
+        <button type="button" className="btn btn-float btn-square" aria-label="重新整理，看朋友最新的打卡" onClick={reload}><RefreshIcon className="icon" aria-hidden="true" /></button>
+        <span className="topbar-title">{title}</span>
+        <button type="button" className="btn btn-float btn-square" aria-label="我的名字和小隊" onClick={() => go('friends')}>{initials(data.me.name)}</button>
+      </div>
+      <main className="app-main">
+        {tab === 'checkin' ? <CheckIn {...props} /> : null}
+        {tab === 'board' ? <Leaderboard {...props} /> : null}
+        {tab === 'body' ? <Body store={store} records={data.inbody} reload={reload} /> : null}
+        {tab === 'friends' ? <Friends {...props} /> : null}
+      </main>
+      <nav className="tabbar tabbar-floating" aria-label="主選單">
+        {TABS.map(({ id, label, Icon }) => (
+          <button key={id} type="button" className="tabbar-item" aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
+            <Icon className="icon" aria-hidden="true" />
+            <span className="tabbar-label">{label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+}

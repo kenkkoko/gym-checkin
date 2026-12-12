@@ -1,0 +1,167 @@
+/*
+ * Tab bar: the few main destinations of a small-screen app, along the bottom edge under the thumb.
+ * Each item is an icon over a short label. The current one is in ink and its icon rests on a soft pill.
+ * The bar is a pane of frosted glass with a hairline above it, and it keeps clear of the home indicator.
+ */
+@layer components.ui {
+  .tabbar {
+    --tabbar-height: 3.5rem;
+    --tabbar-color: var(--color-surface-base);
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    min-width: 0;
+    margin: 0;
+    /* Clear of the home indicator below and, on a phone turned on its side, of the notch at either end. */
+    padding: 0 max(.25rem, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(.25rem, env(safe-area-inset-left, 0px));
+    background: color-mix(in oklab, var(--tabbar-color) 78%, transparent);
+    box-shadow: inset 0 var(--contour-width) 0 var(--color-line-strong);
+    backdrop-filter: blur(16px) saturate(1.7);
+    list-style: none;
+
+    /* Floating: a bar lifted off the edge, with the corner of a surface. */
+    &.tabbar-floating {
+      --tabbar-color: var(--color-surface-floating);
+      bottom: max(.75rem, env(safe-area-inset-bottom, 0px));
+      /* Its sides keep clear of a phone's notch too, turned on its side, as the edge bar's padding does. */
+      margin: .75rem max(.75rem, env(safe-area-inset-right, 0px)) .75rem max(.75rem, env(safe-area-inset-left, 0px));
+      padding: 0 .25rem;
+      border-radius: calc(var(--radius-surface) * var(--corner-scale) + 4px);
+      corner-shape: var(--corner-shape);
+      box-shadow: var(--shadow-floating);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      background: var(--tabbar-color);
+      backdrop-filter: none;
+    }
+
+    /* An outline, not a border: the bar keeps its height and the floating bar its corner. */
+    @media (forced-colors: active) {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+      background: Canvas;
+    }
+  }
+
+  .tabbar-item {
+    --icon-size: 1.25rem;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    min-width: 0;
+    min-height: var(--tabbar-height);
+    margin: 0;
+    padding: .375rem .25rem;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+    font: var(--font-weight-control) var(--font-size-micro)/1 var(--font-family-sans);
+    font-feature-settings: inherit;
+    letter-spacing: .005em;
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    isolation: isolate;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--duration-quick) var(--easing-glide);
+    user-select: none;
+    -webkit-user-select: none;
+
+    /*
+     * The pill behind the icon: 56 by 28, centered on the icon's row, which stands half the gap and the 11px
+     * label above the item's middle. It grows in from a little smaller.
+     */
+    &::before {
+      content: '';
+      position: absolute;
+      top: calc(50% - (.25rem + .6875rem) / 2 - .875rem);
+      left: calc(50% - 1.75rem);
+      z-index: -1;
+      width: 3.5rem;
+      height: 1.75rem;
+      border-radius: 999px;
+      background: var(--color-surface-chip);
+      box-shadow: inset 0 0 0 var(--contour-width) var(--color-line-hair);
+      opacity: 0;
+      scale: .8 .9;
+      transition-property: opacity, scale;
+      transition-duration: var(--duration-base);
+      transition-timing-function: var(--easing-glide);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--color-text-strong);
+      }
+    }
+
+    &:is([aria-current="page"], [aria-selected="true"]) {
+      color: var(--color-text-strong);
+
+      &::before {
+        opacity: 1;
+        scale: 1;
+      }
+    }
+
+    &:active:not(:disabled, [aria-disabled="true"])::before {
+      opacity: 1;
+      scale: .94;
+      transition-duration: var(--duration-press);
+    }
+
+    &:focus-visible {
+      @apply --focus-ring;
+      outline-offset: -4px;
+      border-radius: calc(var(--radius-control) * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+    }
+
+    /* The pill fades in without growing, and a press does not shrink it. */
+    @media (prefers-reduced-motion: reduce) {
+      &::before, &:active:not(:disabled, [aria-disabled="true"])::before {
+        scale: none;
+      }
+    }
+
+    @media (forced-colors: active) {
+      &:is([aria-current="page"], [aria-selected="true"]) {
+        color: Highlight;
+      }
+    }
+
+    &:is(:disabled, [aria-disabled="true"]) {
+      color: var(--color-text-disabled);
+      cursor: not-allowed;
+
+      @media (forced-colors: active) {
+        color: GrayText;
+      }
+    }
+  }
+
+  /* The word under the icon: one line, cut with an ellipsis before it pushes its neighbors. */
+  .tabbar-label {
+    overflow: hidden;
+    max-width: 100%;
+    /*
+     * A line as tall as the letters would clip the descenders of y, g and p at the ellipsis's edge. The line is a
+     * quarter taller and the margin takes that back, so the item and the pill above it keep their places.
+     */
+    margin-block: -.0859375rem;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :is(.tabbar, .tabbar-item)[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "directory": "ui",
+  "entry": "ui/index.css",
+  "owned": {
+    "button": {
+      "version": "2.4.0",
+      "files": {
+        "button.css": "9820ba6e1e72e399",
+        "button.json": "0055080a588429c0"
+      }
+    },
+    "tabbar": {
+      "version": "2.4.0",
+      "files": {
+        "tabbar.css": "12d073e4a25597c2",
+        "tabbar.json": "04ac30691faac730"
+      }
+    }
+  },
+  "components": {
+    "chart": {
+      "framework": "react",
+      "version": "2.4.0",
+      "files": {
+        "chart.tsx": "1adfeb8024c14b12",
+        "use-behavior.ts": "49da27440c59a094"
+      }
+    }
+  },
+  "framework": "react"
+}

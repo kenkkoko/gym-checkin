@@ -1,0 +1,105 @@
+// The real store: Supabase auth, tables prefixed gym_, and the private gym-photos bucket.
+import { createClient } from '@supabase/supabase-js'
+
+const BUCKET = 'gym-photos'
+
+export function createSupabaseStore(url, key) {
+  const sb = createClient(url, key)
+  const uid = async () => (await sb.auth.getUser()).data.user?.id
+
+  async function signed(paths) {
+    const list = paths.filter(Boolean)
+    if (!list.length) return new Map()
+    const { data } = await sb.storage.from(BUCKET).createSignedUrls(list, 3600)
+    return new Map((data || []).map(d => [d.path, d.signedUrl]))
+  }
+
+  const check = ({ data, error }) => { if (error) throw new Error(error.message); return data }
+
+  return {
+    mode: 'live',
+    async getSession() { return (await sb.auth.getSession()).data.session },
+    onAuth(cb) { const { data } = sb.auth.onAuthStateChange((_e, session) => cb(session)); return () => data.subscription.unsubscribe() },
+    async signIn(email) {
+      check(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }))
+    },
+    async signInWithGoogle() {
+      check(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }))
+    },
+    async signOut() { await sb.auth.signOut() },
+
+    async getMe() {
+      const id = await uid()
+      const profile = check(await sb.from('gym_profiles').select('id, display_name, weekly_goal').eq('id', id).maybeSingle())
+      const member = check(await sb.from('gym_group_members').select('color').eq('user_id', id).limit(1).maybeSingle())
+      return profile ? { id, name: profile.display_name, color: member?.color || 'blue', goal: profile.weekly_goal } : { id, name: '', color: 'blue', goal: 3, needsName: true }
+    },
+    async updateProfile(name) {
+      const id = await uid()
+      check(await sb.from('gym_profiles').upsert({ id, display_name: name }))
+    },
+
+    async updateGoal(goal) {
+      const id = await uid()
+      check(await sb.from('gym_profiles').update({ weekly_goal: goal }).eq('id', id))
+    },
+    async getGroup() {
+      const id = await uid()
+      const mine = check(await sb.from('gym_group_members').select('group_id').eq('user_id', id).order('joined_at').limit(1).maybeSingle())
+      if (!mine) return null
+      const group = check(await sb.from('gym_groups').select('id, name, invite_code').eq('id', mine.group_id).single())
+      const rows = check(await sb.from('gym_group_members').select('user_id, color').eq('group_id', group.id))
+      const profiles = check(await sb.from('gym_profiles').select('id, display_name').in('id', rows.map(r => r.user_id)))
+      const names = new Map(profiles.map(p => [p.id, p.display_name]))
+      return { ...group, members: rows.map(r => ({ id: r.user_id, name: names.get(r.user_id) || '新朋友', color: r.color })) }
+    },
+    async createGroup(name) { check(await sb.rpc('gym_create_group', { group_name: name })) },
+    async joinGroup(code) {
+      const { error } = await sb.rpc('gym_join_group', { code })
+      if (error) throw new Error(/not found/.test(error.message) ? '找不到這個邀請碼。' : /full/.test(error.message) ? '這個群組已經滿 8 人了。' : error.message)
+    },
+
+    async listCheckins() {
+      const rows = check(await sb.from('gym_checkins').select('id, user_id, local_date, checked_at, note, photo_path, lat, lng, accuracy_m').order('local_date'))
+      const urls = await signed(rows.slice(-60).map(r => r.photo_path))
+      return rows.map(r => ({ ...r, photo_url: urls.get(r.photo_path) || null }))
+    },
+    async addCheckin({ photo, note, local_date, location }) {
+      const id = await uid()
+      const path = photo ? `${id}/checkins/${local_date}-${crypto.randomUUID().slice(0, 8)}.jpg` : null
+      if (photo) check(await sb.storage.from(BUCKET).upload(path, photo, { contentType: 'image/jpeg' }))
+      const { error } = await sb.from('gym_checkins').insert({
+        local_date, note: note || null, photo_path: path,
+        lat: location?.lat ?? null, lng: location?.lng ?? null, accuracy_m: location?.accuracy ?? null,
+      })
+      if (error) {
+        if (path) await sb.storage.from(BUCKET).remove([path])
+        throw new Error(error.code === '23505' ? '今天已經打過卡了。' : error.message)
+      }
+    },
+    async deleteCheckin(id) {
+      const row = check(await sb.from('gym_checkins').delete().eq('id', id).select('photo_path').single())
+      if (row?.photo_path) await sb.storage.from(BUCKET).remove([row.photo_path])
+    },
+
+    async listInbody() {
+      const rows = check(await sb.from('gym_inbody').select('*').order('measured_on'))
+      const urls = await signed(rows.map(r => r.photo_path))
+      return rows.map(r => ({ ...r, photo_url: urls.get(r.photo_path) || null }))
+    },
+    async addInbody(record, photo) {
+      const id = await uid()
+      let photo_path = null
+      if (photo) {
+        photo_path = `${id}/inbody/${record.measured_on}-${crypto.randomUUID().slice(0, 8)}.jpg`
+        check(await sb.storage.from(BUCKET).upload(photo_path, photo, { contentType: 'image/jpeg' }))
+      }
+      check(await sb.from('gym_inbody').insert({ ...record, photo_path }))
+    },
+    async deleteInbody(id) {
+      const row = check(await sb.from('gym_inbody').delete().eq('id', id).select('photo_path').single())
+      if (row?.photo_path) await sb.storage.from(BUCKET).remove([row.photo_path])
+    },
+
+  }
+}
