@@ -7,9 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check:ui": "master-ui check --strict",
-    "prebuild": "node scripts/copy-ocr.mjs",
-    "predev": "node scripts/copy-ocr.mjs"
+    "check:ui": "master-ui check --strict"
   },
   "dependencies": {
     "@master/icons-react": "1.0.7",

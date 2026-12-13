@@ -37,7 +37,7 @@ function ocr(imageData, onStatus) {
     const id = ++seq
     jobs.set(id, { resolve, reject, onStatus })
     const image = { data: imageData.data.buffer, width: imageData.width, height: imageData.height }
-    ocrWorker().postMessage({ id, base: import.meta.env.BASE_URL, image }, [image.data])
+    ocrWorker().postMessage({ id, image }, [image.data])
   })
 }
 
