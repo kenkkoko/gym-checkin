@@ -26,7 +26,10 @@ function ocrWorker() {
   return worker
 }
 
-/** The recognition engine keeps its memory until its worker ends, so it is ended after every read. */
+/**
+ * Ends the recognition worker. Only done after a failure: Safari does not give back the memory of an ended
+ * worker (WebKit bug 250569), so starting a fresh one for every read would use up an iPhone's memory faster.
+ */
 function stopWorker() {
   worker?.terminate()
   worker = null
@@ -132,9 +135,11 @@ export async function readInbodyFiles(files, { onStatus } = {}) {
       const { height_cm, ...rest } = record
       reports.push({ record: rest, image, found: mainFound(rest) })
     }
+  } catch (err) {
+    stopWorker()
+    throw err
   } finally {
     for (const doc of docs) (doc.destroy ? doc.destroy() : doc.loadingTask?.destroy())
-    stopWorker()
   }
   // Pages without a report on them (a cover, the back side) are dropped, unless nothing was found at all.
   const real = reports.filter(r => r.found >= 2)

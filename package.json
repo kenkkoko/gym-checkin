@@ -13,7 +13,7 @@
     "@master/icons-react": "1.0.7",
     "@master/ui": "2.4.0",
     "@supabase/supabase-js": "2.120.0",
-    "onnxruntime-web": "1.31.1",
+    "onnxruntime-web": "1.18.0",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"
