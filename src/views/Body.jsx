@@ -15,7 +15,12 @@ const TRENDS = [
 ]
 
 export function Body({ store, records, reload }) {
-  const [draft, setDraft] = useState(null)
+  // A PDF can hold more than one report, so what was read waits as a queue and is confirmed one at a time.
+  const [queue, setQueue] = useState([])
+  const [done, setDone] = useState(0)
+  const draft = queue[0]
+  const total = queue.length + done
+  const next = () => { setQueue(q => q.slice(1)); setDone(d => (queue.length > 1 ? d + 1 : 0)) }
   const latest = records[records.length - 1]
   const previous = records[records.length - 2]
 
@@ -26,7 +31,10 @@ export function Body({ store, records, reload }) {
         <p>{latest ? `上次量是 ${formatShort(latest.measured_on)}` : '還沒有紀錄'}</p>
       </header>
 
-      {draft ? <Review store={store} draft={draft} onDone={async () => { setDraft(null); await reload() }} onCancel={() => setDraft(null)} /> : <Reader store={store} onRead={setDraft} />}
+      {draft
+        ? <Review key={done} store={store} draft={draft} position={total > 1 ? { at: done + 1, of: total } : null}
+            onDone={async () => { next(); await reload() }} onSkip={next} onCancel={() => { setQueue([]); setDone(0) }} />
+        : <Reader onRead={drafts => { setDone(0); setQueue(drafts) }} />}
 
       {latest ? (
         <section className="section sheet sheet-raised" aria-labelledby="latest-title">
@@ -99,43 +107,52 @@ function DeleteButton({ onDelete }) {
   )
 }
 
-function Reader({ store, onRead }) {
-  const [state, setState] = useState('idle')
+const STAGES = { loading: '下載辨識資料', reading: '辨識文字' }
+
+function Reader({ onRead }) {
+  const [status, setStatus] = useState(null)
   const [error, setError] = useState('')
+  const reading = status != null
 
   async function choose(e) {
     const files = [...(e.target.files || [])]
+    e.target.value = ''
     if (!files.length) return
     setError('')
-    setState('reading')
+    setStatus({ stage: 'loading', progress: 0 })
     try {
-      const { record, images } = await readInbodyFiles(files)
-      const recognized = !!(record.weight_kg || record.smm_kg || record.pbf_pct)
-      if (!recognized) setError('這張沒讀到數字，先手動填，照片會一起存。')
-      onRead({ record: { ...record, measured_on: record.measured_on || today() }, photo: images[0], recognized })
+      const { reports } = await readInbodyFiles(files, { onStatus: setStatus })
+      const drafts = reports.map(({ record, image, found }) => ({
+        record: { ...record, measured_on: record.measured_on || today() }, photo: image, recognized: found >= 2,
+      }))
+      if (!drafts.some(d => d.recognized)) setError('這份沒讀到數字，先手動填，照片會一起存。')
+      onRead(drafts)
     } catch {
       setError('檔案讀不出來，換一張照片或 PDF 試試。')
     } finally {
-      setState('idle')
+      setStatus(null)
     }
   }
 
+  const label = status ? `${status.pages > 1 ? `第 ${status.page}／${status.pages} 頁，` : ''}${STAGES[status.stage] || '辨識文字'}` : ''
   return (
     <section className="section sheet sheet-raised" aria-label="上傳 InBody 結果單">
       <label className="dropzone">
-        <input type="file" className="dropzone-input" accept="image/*,application/pdf" onChange={choose} disabled={state === 'reading'} />
+        <input type="file" className="dropzone-input" accept="image/*,application/pdf" onChange={choose} disabled={reading} />
         <span className="cam-tile" aria-hidden="true"><ScanIcon className="icon" /></span>
-        <span className="dropzone-title">{state === 'reading' ? '正在讀結果單…' : '上傳 InBody 結果單'}</span>
-        <span className="dropzone-description">{state === 'reading' ? '第一次要下載辨識資料，會多等一下' : '拍照或選 PDF，讀完會讓你先確認數字'}</span>
+        <span className="dropzone-title">{reading ? '正在讀結果單…' : '上傳 InBody 結果單'}</span>
+        <span className="dropzone-description">{reading ? label : '拍照或選 PDF，讀完會讓你先確認數字'}</span>
       </label>
-      {state === 'reading' ? <progress className="progress" aria-label="正在辨識" /> : null}
+      {reading ? <progress className="progress" aria-label={label} {...(status.stage === 'reading' && status.progress ? { value: status.progress, max: 1 } : {})} /> : null}
+      {reading ? <p className="field-hint m(0)">第一次要下載約 30 MB 的辨識資料，之後會快很多。</p> : null}
       {error ? <p className="field-hint" role="status">{error}</p> : null}
-      <button type="button" className="btn btn-quiet btn-sm self-start" onClick={() => onRead({ record: { ...emptyRecord(), measured_on: today() }, photo: null, recognized: false })}>不拍照，直接手動填</button>
+      <button type="button" className="btn btn-quiet btn-sm self-start" disabled={reading}
+        onClick={() => onRead([{ record: { ...emptyRecord(), measured_on: today() }, photo: null, recognized: false }])}>不拍照，直接手動填</button>
     </section>
   )
 }
 
-function Review({ store, draft, onDone, onCancel }) {
+function Review({ store, draft, position, onDone, onSkip, onCancel }) {
   const [record, setRecord] = useState(draft.record)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -160,7 +177,7 @@ function Review({ store, draft, onDone, onCancel }) {
     <form className="section sheet sheet-raised" onSubmit={save} aria-labelledby="review-title">
       <div className="section-head">
         <h2 id="review-title">{draft.recognized ? '確認讀到的數字' : '填入這次的數字'}</h2>
-        {draft.recognized ? <span className="badge badge-info">自動辨識</span> : null}
+        {position ? <span className="badge">第 {position.at}／{position.of} 份</span> : draft.recognized ? <span className="badge badge-info">自動辨識</span> : null}
       </div>
       {draft.recognized ? <p className="text-sm fg-text-muted m(0)">對照結果單看一下，讀錯的直接改。</p> : null}
       <div className="pairs">
@@ -182,7 +199,7 @@ function Review({ store, draft, onDone, onCancel }) {
       </div>
       {error ? <p className="field-error" role="alert">{error}</p> : null}
       <div className="actions actions-fill">
-        <button type="button" className="btn btn-lg" onClick={onCancel} disabled={busy}>取消</button>
+        <button type="button" className="btn btn-lg" onClick={position ? onSkip : onCancel} disabled={busy}>{position ? '跳過這份' : '取消'}</button>
         <button type="submit" className="btn btn-brand btn-lg" disabled={busy} aria-busy={busy || undefined}>{busy ? '存檔中…' : '存起來'}</button>
       </div>
     </form>

@@ -1,13 +1,11 @@
-// Copies the open-source OCR files (Tesseract.js worker, its WebAssembly core and the language data)
-// into public/tesseract so the site serves them itself instead of loading them from a CDN.
-import { cpSync, mkdirSync, readdirSync } from 'node:fs'
-const out = 'public/tesseract'
-mkdirSync(`${out}/core`, { recursive: true })
-mkdirSync(`${out}/lang`, { recursive: true })
-cpSync('node_modules/tesseract.js/dist/worker.min.js', `${out}/worker.min.js`)
-for (const f of readdirSync('node_modules/tesseract.js-core')) {
-  if (/^tesseract-core.*lstm\.(wasm\.js|js|wasm)$/.test(f)) cpSync(`node_modules/tesseract.js-core/${f}`, `${out}/core/${f}`)
-}
-for (const lang of ['chi_tra', 'eng']) {
-  cpSync(`node_modules/@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`, `${out}/lang/${lang}.traineddata.gz`)
-}
+// Copies the open-source OCR files into public/ so the site serves them itself instead of a CDN:
+// PaddleOCR PP-OCRv4 detection and recognition models with their character list, and the
+// ONNX Runtime WebAssembly file that runs them in the browser.
+import { cpSync, mkdirSync, rmSync } from 'node:fs'
+rmSync('public/tesseract', { recursive: true, force: true })
+mkdirSync('public/ocr', { recursive: true })
+const models = 'node_modules/@gutenye/ocr-models/assets'
+cpSync(`${models}/ch_PP-OCRv4_det_infer.onnx`, 'public/ocr/det.onnx')
+cpSync(`${models}/ch_PP-OCRv4_rec_infer.onnx`, 'public/ocr/rec.onnx')
+cpSync(`${models}/ppocr_keys_v1.txt`, 'public/ocr/keys.txt')
+cpSync('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm', 'public/ocr/ort-wasm-simd-threaded.wasm')
