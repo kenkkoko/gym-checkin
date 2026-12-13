@@ -109,9 +109,19 @@ function DeleteButton({ onDelete }) {
 
 const STAGES = { loading: '下載辨識資料', reading: '辨識文字' }
 
+// Set while a sheet is being read. If it is still set when the page opens, the phone closed the page
+// mid-read (usually out of memory), which otherwise looks like the site just restarting.
+const READING_KEY = 'gym-inbody-reading'
+const crashedLastTime = () => { try { return !!sessionStorage.getItem(READING_KEY) } catch { return false } }
+const markReading = on => { try { on ? sessionStorage.setItem(READING_KEY, '1') : sessionStorage.removeItem(READING_KEY) } catch {} }
+
 function Reader({ onRead }) {
   const [status, setStatus] = useState(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => {
+    if (!crashedLastTime()) return ''
+    markReading(false)
+    return '上次讀到一半網頁被手機關掉重開了，通常是記憶體不夠。可以先關掉其他分頁再試，或改傳單頁的截圖，也可以直接手動填。'
+  })
   const reading = status != null
 
   async function choose(e) {
@@ -120,6 +130,7 @@ function Reader({ onRead }) {
     if (!files.length) return
     setError('')
     setStatus({ stage: 'loading', progress: 0 })
+    markReading(true)
     try {
       const { reports } = await readInbodyFiles(files, { onStatus: setStatus })
       const drafts = reports.map(({ record, image, found }) => ({
@@ -127,9 +138,10 @@ function Reader({ onRead }) {
       }))
       if (!drafts.some(d => d.recognized)) setError('這份沒讀到數字，先手動填，照片會一起存。')
       onRead(drafts)
-    } catch {
-      setError('檔案讀不出來，換一張照片或 PDF 試試。')
+    } catch (err) {
+      setError(`檔案讀不出來，換一張照片或 PDF 試試，或直接手動填。（${String(err?.message || err).slice(0, 120)}）`)
     } finally {
+      markReading(false)
       setStatus(null)
     }
   }

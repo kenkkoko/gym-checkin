@@ -8,7 +8,7 @@ let DET_THRESH = 0.3 // pixel probability that counts as text
 let BOX_THRESH = 0.5 // mean probability a box needs to be kept
 const UNCLIP = 1.6 // how far a detected box is grown, as in PaddleOCR's unclip ratio
 const REC_HEIGHT = 48
-const TILE = 960 // detection tile side, a multiple of 32
+const TILE = 640 // detection tile side, a multiple of 32
 const OVERLAP = 64 // context each tile shares with its neighbours
 
 /** Bilinear resize of an RGBA image, optionally from a sub-rectangle of the source. */
@@ -67,10 +67,15 @@ export function autoLevels(src) {
   return { data: out, width: src.width, height: src.height }
 }
 
+// One float buffer reused for every model input. A page means hundreds of inputs, and a fresh array for
+// each leaves the garbage collector so far behind that a phone runs out of memory before it catches up.
+let pool = new Float32Array(0)
+
 /** RGBA to a planar BGR float tensor, the channel order PaddleOCR models were trained on. */
 function toTensor(ort, img, mean, scale) {
   const n = img.width * img.height
-  const f = new Float32Array(3 * n)
+  if (pool.length < 3 * n) pool = new Float32Array(3 * n)
+  const f = pool.subarray(0, 3 * n)
   for (let i = 0; i < n; i++) {
     const p = i * 4
     f[i] = (img.data[p + 2] / 255 - mean) * scale
@@ -165,7 +170,7 @@ export async function createOcr({ ort, det, rec, keys, sessionOptions = {}, thre
     const scale = Math.min(1, DET_LIMIT / Math.max(image.width, image.height))
     const dw = Math.max(32, Math.round((image.width * scale) / 32) * 32)
     const dh = Math.max(32, Math.round((image.height * scale) / 32) * 32)
-    const small = resize(image, dw, dh)
+    const small = dw === image.width && dh === image.height ? image : resize(image, dw, dh)
     const prob = new Float32Array(dw * dh)
     const tw = Math.min(TILE, dw), th = Math.min(TILE, dh)
     const starts = (size, t) => {
@@ -206,7 +211,7 @@ export async function createOcr({ ort, det, rec, keys, sessionOptions = {}, thre
       const b = boxes[i]
       const w = b.x2 - b.x, h = b.y2 - b.y
       if (w < 4 || h < 4) continue
-      const rw = Math.max(16, Math.min(3200, Math.round((w * REC_HEIGHT) / h)))
+      const rw = Math.max(16, Math.min(1600, Math.round((w * REC_HEIGHT) / h)))
       const crop = resize(image, rw, REC_HEIGHT, { x: b.x, y: b.y, w, h })
       const out = (await recSession.run({ [recSession.inputNames[0]]: toTensor(ort, crop, 0.5, 2) }))[recSession.outputNames[0]]
       const { text, score } = decode(out, dict)

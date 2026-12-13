@@ -14,7 +14,7 @@ function load(base) {
     return type === 'text' ? res.text() : new Uint8Array(await res.arrayBuffer())
   }
   return Promise.all([get('det.onnx'), get('rec.onnx'), get('keys.txt', 'text')])
-    .then(([det, rec, keys]) => createOcr({ ort, det, rec, keys }))
+    .then(([det, rec, keys]) => createOcr({ ort, det, rec, keys, sessionOptions: { enableCpuMemArena: false, enableMemPattern: false } }))
 }
 
 self.onmessage = async ({ data: { id, base, image } }) => {
@@ -26,7 +26,7 @@ self.onmessage = async ({ data: { id, base, image } }) => {
       { data: new Uint8ClampedArray(image.data), width: image.width, height: image.height },
       { onProgress: p => self.postMessage({ id, progress: p }) },
     )
-    self.postMessage({ id, done: true, words: words.map(w => ({ text: w.text, box: w.box })), width, height })
+    self.postMessage({ id, done: true,  words: words.map(w => ({ text: w.text, box: w.box })), width, height })
   } catch (err) {
     ocrPromise = null
     self.postMessage({ id, error: String(err?.message || err) })

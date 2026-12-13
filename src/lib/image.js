@@ -27,8 +27,8 @@ export const isPdf = file => file.type === 'application/pdf' || /\.pdf$/i.test(f
 
 /** Renders up to `maxPages` pages of a PDF to JPEG blobs. pdf.js loads only when a PDF is chosen. */
 export async function pdfToImages(file, maxPages = 2) {
-  const pdfjs = await import('pdfjs-dist')
-  const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const { default: workerUrl } = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
   const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
   const out = []
