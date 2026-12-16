@@ -7,7 +7,7 @@ import PinIcon from '@master/icons-react/native/16/soft/map-pin'
 import { addDays, formatDay, formatShort, formatTime, monthStart, today, weekStart } from '../lib/dates.js'
 import { goalStreak, WEEKLY_GOAL } from '../lib/stats.js'
 import { mapsUrl, readLocation } from '../lib/location.js'
-import { compressImage } from '../lib/image.js'
+import { CHECKIN_PHOTO, compressImage } from '../lib/image.js'
 import XIcon from '@master/icons-react/native/16/soft/x'
 import { Avatar } from '../components/Avatar.jsx'
 import { ReactionBar, ReactionSummary, reactionCount } from '../components/Reactions.jsx'
@@ -98,7 +98,7 @@ function Upload({ store, reload }) {
     if (!file) return
     setError('')
     try {
-      const blob = await compressImage(file)
+      const blob = await compressImage(file, CHECKIN_PHOTO)
       setPhoto(blob)
       setPreview(URL.createObjectURL(blob))
     } catch {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import CameraIcon from '@master/icons-react/native/20/soft/camera'
 import TrophyIcon from '@master/icons-react/native/20/soft/trophy'
 import HeartIcon from '@master/icons-react/native/20/soft/heart-pulse'
@@ -44,6 +44,15 @@ export function App() {
   }, [])
 
   useEffect(() => { if (session) reload(); else setData(null) }, [session, reload])
+
+  // Once per visit, quietly shrink any of your own photos that are still large.
+  const shrunk = useRef(false)
+  useEffect(() => {
+    if (!data?.me || data.me.needsName || shrunk.current) return
+    shrunk.current = true
+    const idle = window.requestIdleCallback || (fn => setTimeout(fn, 3000))
+    idle(() => store.shrinkOldPhotos?.().catch(() => {}))
+  }, [data])
 
   // A reaction shows at once; if saving fails it goes back and the reason is shown.
   const react = useCallback(async (checkin_id, emoji, on) => {

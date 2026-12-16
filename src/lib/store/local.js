@@ -143,6 +143,7 @@ export function createLocalStore() {
       await save()
     },
     async deleteInbody(id) { await load(); state.inbody = state.inbody.filter(r => r.id !== id); await save() },
+    async shrinkOldPhotos() { return 0 },
     async reset() { state = seedState(); await save() },
   }
 }

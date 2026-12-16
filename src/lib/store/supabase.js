@@ -1,5 +1,6 @@
 // The real store: Supabase auth, tables prefixed gym_, and the private gym-photos bucket.
 import { createClient } from '@supabase/supabase-js'
+import { CHECKIN_PHOTO, INBODY_PHOTO, compressImage } from '../image.js'
 
 const BUCKET = 'gym-photos'
 
@@ -114,6 +115,33 @@ export function createSupabaseStore(url, key) {
         check(await sb.storage.from(BUCKET).upload(photo_path, photo, { contentType: 'image/jpeg' }))
       }
       check(await sb.from('gym_inbody').insert({ ...record, photo_path }))
+    },
+    /**
+     * Photos saved before the smaller setting, or from an old copy of the app, get shrunk in place.
+     * Each person can only rewrite their own folder, so this runs for the signed-in person's photos.
+     * Only files clearly over the limit are touched, and a file is replaced only if it gets at least 20% smaller.
+     */
+    async shrinkOldPhotos() {
+      const id = await uid()
+      if (!id) return 0
+      let done = 0
+      for (const [folder, setting] of [['checkins', CHECKIN_PHOTO], ['inbody', INBODY_PHOTO]]) {
+        const { data: files } = await sb.storage.from(BUCKET).list(`${id}/${folder}`, { limit: 1000 })
+        for (const f of files || []) {
+          const size = f.metadata?.size || 0
+          if (size <= setting.maxBytes * 1.25) continue
+          const path = `${id}/${folder}/${f.name}`
+          try {
+            const { data: original } = await sb.storage.from(BUCKET).download(path)
+            if (!original) continue
+            const smaller = await compressImage(original, setting)
+            if (smaller.size > size * 0.8) continue
+            const { error } = await sb.storage.from(BUCKET).upload(path, smaller, { contentType: 'image/jpeg', upsert: true })
+            if (!error) done++
+          } catch { /* leave this one as it is and try again next time */ }
+        }
+      }
+      return done
     },
     async deleteInbody(id) {
       const row = check(await sb.from('gym_inbody').delete().eq('id', id).select('photo_path').single())
