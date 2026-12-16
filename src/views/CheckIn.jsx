@@ -8,10 +8,13 @@ import { addDays, formatDay, formatShort, formatTime, monthStart, today, weekSta
 import { goalStreak, WEEKLY_GOAL } from '../lib/stats.js'
 import { mapsUrl, readLocation } from '../lib/location.js'
 import { compressImage } from '../lib/image.js'
+import XIcon from '@master/icons-react/native/16/soft/x'
+import { Avatar } from '../components/Avatar.jsx'
+import { ReactionBar, ReactionSummary, reactionCount } from '../components/Reactions.jsx'
 
 const DAY_NAMES = ['一', '二', '三', '四', '五', '六', '日']
 
-export function CheckIn({ store, me, checkins, reload }) {
+export function CheckIn({ store, me, group, checkins, reactions, react, reload }) {
   const now = today()
   const mine = checkins.filter(c => c.user_id === me.id)
   const days = mine.map(c => c.local_date)
@@ -22,7 +25,7 @@ export function CheckIn({ store, me, checkins, reload }) {
   const monthCount = days.filter(d => d >= monthStart(now)).length
   const goal = me.goal || WEEKLY_GOAL
   const streak = goalStreak(days, goal)
-  const recent = [...mine].sort((a, b) => b.local_date.localeCompare(a.local_date)).slice(0, 9)
+  const members = group?.members || [me]
 
   return (
     <>
@@ -30,7 +33,9 @@ export function CheckIn({ store, me, checkins, reload }) {
         <h1>{formatDay(now)}</h1>
       </header>
 
-      {todays ? <Done checkin={todays} store={store} reload={reload} /> : <Upload store={store} reload={reload} />}
+      {todays ? <Done checkin={todays} store={store} reload={reload} reactions={reactions} members={members} /> : <Upload store={store} reload={reload} />}
+
+      {members.length > 1 ? <TodayFeed me={me} members={members} checkins={checkins} reactions={reactions} react={react} day={now} /> : null}
 
       <section className="section sheet sheet-raised" aria-labelledby="week-title">
         <div className="week-top">
@@ -54,30 +59,7 @@ export function CheckIn({ store, me, checkins, reload }) {
         <p className="text-sm fg-text-muted m(0)">連續 <strong className="num fg-text-strong">{streak}</strong> 週達標，這個月去了 <strong className="num fg-text-strong">{monthCount}</strong> 次。</p>
       </section>
 
-      {recent.length ? (
-        <section className="section sheet sheet-raised recent" aria-label="最近的打卡">
-          <ul className="list">
-            {recent.map(c => (
-              <li className="list-row" key={c.id}>
-                <span className="list-media">
-                  {c.photo_url
-                    ? <img className="thumb" src={c.photo_url} alt={`${formatShort(c.local_date)} 的健身房照片`} loading="lazy" />
-                    : <span className="thumb" aria-hidden="true"><DumbbellIcon className="icon" /></span>}
-                </span>
-                <div className="list-body">
-                  <p className="list-title">{formatDay(c.local_date)}</p>
-                  <p className="list-description">{c.note || (c.photo_url ? '有照片' : '沒拍照')}</p>
-                </div>
-                {c.lat != null ? (
-                  <a className="btn btn-sm list-end" href={mapsUrl(c)} target="_blank" rel="noopener noreferrer" aria-label={`在 Google 地圖看 ${formatShort(c.local_date)} 的打卡地點`}>
-                    <PinIcon className="icon" aria-hidden="true" />地點
-                  </a>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      {mine.length ? <History mine={mine} reactions={reactions} members={members} /> : null}
     </>
   )
 }
@@ -215,7 +197,7 @@ function GoalPicker({ store, goal, reload, left }) {
   )
 }
 
-function Done({ checkin, store, reload }) {
+function Done({ checkin, store, reload, reactions, members }) {
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
   async function undo() {
@@ -236,6 +218,102 @@ function Done({ checkin, store, reload }) {
         </div>
         <button type="button" className={asking ? 'btn btn-xs btn-danger' : 'btn btn-xs'} onClick={undo} disabled={busy} onBlur={() => setAsking(false)}>{asking ? (checkin.photo_url ? '確定取消，照片也刪掉' : '確定取消') : '取消打卡'}</button>
       </div>
+      <ReactionSummary checkinId={checkin.id} reactions={reactions} members={members} />
+    </section>
+  )
+}
+
+/* Today's check-ins of everyone else in the group: the photo, the note, and the reactions. */
+function TodayFeed({ me, members, checkins, reactions, react, day }) {
+  const others = members.filter(m => m.id !== me.id)
+  const went = others
+    .map(m => ({ member: m, checkin: checkins.find(c => c.user_id === m.id && c.local_date === day) }))
+    .filter(x => x.checkin)
+    .sort((a, b) => (a.checkin.checked_at || '').localeCompare(b.checkin.checked_at || ''))
+  const notYet = others.filter(m => !went.some(x => x.member.id === m.id))
+  return (
+    <section className="section" aria-labelledby="feed-title">
+      <div className="section-head px(1)">
+        <h2 id="feed-title">今天大家</h2>
+        <span className="text-xs fg-text-muted"><span className="num">{went.length} / {others.length}</span> 人去了</span>
+      </div>
+      {went.map(({ member, checkin }) => (
+        <article className="sheet sheet-raised feed-card" key={checkin.id} aria-label={`${member.name}今天的打卡`}>
+          <header className="feed-head">
+            <Avatar member={member} size="avatar-sm" />
+            <strong className="feed-name">{member.name}</strong>
+            {checkin.checked_at ? <span className="text-xs fg-text-muted num">{formatTime(checkin.checked_at)}</span> : null}
+          </header>
+          {checkin.photo_url ? <img className="preview" src={checkin.photo_url} alt={`${member.name}今天的健身房照片`} loading="lazy" /> : null}
+          {checkin.note ? <p className="feed-note">{checkin.note}</p> : !checkin.photo_url ? <p className="feed-note fg-text-muted">打卡了，沒拍照</p> : null}
+          <ReactionBar checkin={checkin} reactions={reactions} me={me} onReact={react} name={member.name} />
+        </article>
+      ))}
+      {notYet.length ? (
+        <p className="text-sm fg-text-muted m(0) px(1)">{went.length ? '還沒打卡：' : '今天還沒有人打卡：'}{notYet.map(m => m.name).join('、')}</p>
+      ) : null}
+    </section>
+  )
+}
+
+/* Every check-in of your own, newest first. Only you see the older photos and notes. */
+function History({ mine, reactions, members }) {
+  const [all, setAll] = useState(false)
+  const [open, setOpen] = useState(null)
+  const [ratio, setRatio] = useState('3 / 4')
+  const dialogRef = useRef(null)
+  const sorted = [...mine].sort((a, b) => b.local_date.localeCompare(a.local_date))
+  const shown = all ? sorted : sorted.slice(0, 9)
+  const withPhotos = mine.filter(c => c.photo_url).length
+
+  function show(c) { setOpen(c); dialogRef.current?.showModal() }
+
+  return (
+    <section className="section sheet sheet-raised recent" aria-labelledby="history-title">
+      <div className="section-head">
+        <h2 id="history-title">我的紀錄</h2>
+        <span className="text-xs fg-text-muted"><span className="num">{mine.length}</span> 次，<span className="num">{withPhotos}</span> 張照片</span>
+      </div>
+      <ul className="list">
+        {shown.map(c => {
+          const n = reactionCount(c.id, reactions)
+          return (
+            <li className="list-row" key={c.id}>
+              <span className="list-media">
+                {c.photo_url
+                  ? <button type="button" className="thumb-btn" onClick={() => show(c)} aria-label={`看 ${formatShort(c.local_date)} 的照片`}><img className="thumb" src={c.photo_url} alt="" loading="lazy" /></button>
+                  : <span className="thumb" aria-hidden="true"><DumbbellIcon className="icon" /></span>}
+              </span>
+              <div className="list-body">
+                <p className="list-title">{formatDay(c.local_date)}</p>
+                <p className="list-description">{c.note || (c.photo_url ? '有照片' : '沒拍照')}{n ? `・${n} 個表情` : ''}</p>
+              </div>
+              {c.lat != null ? (
+                <a className="btn btn-sm list-end" href={mapsUrl(c)} target="_blank" rel="noopener noreferrer" aria-label={`在 Google 地圖看 ${formatShort(c.local_date)} 的打卡地點`}>
+                  <PinIcon className="icon" aria-hidden="true" />地點
+                </a>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
+      {sorted.length > 9 ? (
+        <button type="button" className="btn btn-sm history-more" onClick={() => setAll(v => !v)} aria-expanded={all}>
+          {all ? '收起來' : `看全部 ${sorted.length} 次`}
+        </button>
+      ) : null}
+      <p className="text-xs fg-text-muted m(0)">朋友只看得到你今天的照片和一句話，之前的只有你自己看得到。</p>
+
+      <dialog className="lightbox" ref={dialogRef} style={{ '--lightbox-ratio': ratio }} closedby="any" aria-label={open ? `${formatDay(open.local_date)} 的健身房照片` : '照片'} onClose={() => setOpen(null)}>
+        {open?.photo_url ? <img className="lightbox-media" onLoad={e => setRatio(`${e.target.naturalWidth} / ${e.target.naturalHeight}`)} src={open.photo_url} alt={`${formatDay(open.local_date)} 的健身房照片`} /> : null}
+        {open ? (
+          <div className="lightbox-caption text-sm">
+            <span>{formatDay(open.local_date)}{open.note ? `　${open.note}` : ''}</span>
+            <ReactionSummary checkinId={open.id} reactions={reactions} members={members} />
+          </div>
+        ) : null}
+        <button type="button" className="btn btn-sm btn-square lightbox-close" onClick={() => dialogRef.current?.close()} aria-label="關閉"><XIcon className="icon" aria-hidden="true" /></button>
+      </dialog>
     </section>
   )
 }

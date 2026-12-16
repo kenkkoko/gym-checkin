@@ -121,4 +121,20 @@
   .actions { display: flex; gap: .5rem; justify-content: flex-end; flex-wrap: wrap; }
   .actions-fill > * { flex: 1; }
   .invite-code { font-size: var(--text-3xl); font-weight: var(--font-weight-bold); letter-spacing: .12em; color: var(--color-text-strong); }
+
+  /* Today's feed: one sheet per friend who went, photo first, reactions last. */
+  .feed-card { display: flex; flex-direction: column; gap: .625rem; padding: .875rem; }
+  .feed-head { display: flex; align-items: center; gap: .5rem; }
+  .feed-name { flex: 1; min-width: 0; color: var(--color-text-strong); font-weight: var(--font-weight-semibold); font-size: var(--text-sm); }
+  .feed-note { margin: 0; color: var(--color-text-strong); font-size: var(--text-md); }
+  /* An answer nobody has given yet shows only its icon, not a 0. */
+  .reaction[data-none]:not(:has(.reaction-input:checked)) .reaction-count { display: none; }
+  .got-summary { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem .5rem; }
+  .got-tally { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+  .got-tally .badge { gap: .25rem; --icon-size: .875rem; }
+  /* A history thumbnail that opens the photo large. */
+  .thumb-btn { display: block; padding: 0; border: 0; background: none; border-radius: .75rem; cursor: zoom-in; }
+  .thumb-btn:focus-visible { outline: 2px solid var(--color-text-strong); outline-offset: 2px; }
+  .history-more { align-self: center; }
+  .lightbox-caption { display: flex; flex-direction: column; gap: .375rem; }
 }

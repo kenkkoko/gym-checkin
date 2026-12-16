@@ -59,10 +59,29 @@ export function createSupabaseStore(url, key) {
       if (error) throw new Error(/not found/.test(error.message) ? '找不到這個邀請碼。' : /full/.test(error.message) ? '這個群組已經滿 8 人了。' : error.message)
     },
 
+    // Your own check-ins come whole; group mates' come through gym_group_checkins,
+    // which only carries the photo and note of today's check-in.
     async listCheckins() {
-      const rows = check(await sb.from('gym_checkins').select('id, user_id, local_date, checked_at, note, photo_path, lat, lng, accuracy_m').order('local_date'))
-      const urls = await signed(rows.slice(-60).map(r => r.photo_path))
+      const id = await uid()
+      const [own, mates] = await Promise.all([
+        sb.from('gym_checkins').select('id, user_id, local_date, checked_at, note, photo_path, lat, lng, accuracy_m').eq('user_id', id).order('local_date'),
+        sb.rpc('gym_group_checkins'),
+      ])
+      const rows = [...check(own), ...check(mates)].sort((a, b) => a.local_date.localeCompare(b.local_date))
+      const urls = await signed(rows.map(r => r.photo_path))
       return rows.map(r => ({ ...r, photo_url: urls.get(r.photo_path) || null }))
+    },
+    async listReactions() {
+      return check(await sb.from('gym_reactions').select('checkin_id, user_id, kind'))
+    },
+    async setReaction(checkin_id, kind, on) {
+      if (on) {
+        const { error } = await sb.from('gym_reactions').insert({ checkin_id, kind })
+        if (error && error.code !== '23505') throw new Error(error.code === '42501' ? '只能在朋友今天的打卡下按表情。' : error.message)
+      } else {
+        const id = await uid()
+        check(await sb.from('gym_reactions').delete().match({ checkin_id, kind, user_id: id }))
+      }
     },
     async addCheckin({ photo, note, local_date, location }) {
       const id = await uid()

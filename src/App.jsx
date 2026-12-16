@@ -34,9 +34,9 @@ export function App() {
     try {
       const me = await store.getMe()
       if (me.needsName) { setData({ me }); return }
-      const [group, checkins, inbody] = await Promise.all([store.getGroup(), store.listCheckins(), store.listInbody()])
+      const [group, checkins, inbody, reactions] = await Promise.all([store.getGroup(), store.listCheckins(), store.listInbody(), store.listReactions()])
       const color = group?.members.find(m => m.id === me.id)?.color || me.color
-      setData({ me: { ...me, color }, group, checkins, inbody })
+      setData({ me: { ...me, color }, group, checkins, inbody, reactions })
       setError('')
     } catch (err) {
       setError(err.message || '資料載入失敗')
@@ -44,6 +44,21 @@ export function App() {
   }, [])
 
   useEffect(() => { if (session) reload(); else setData(null) }, [session, reload])
+
+  // A reaction shows at once; if saving fails it goes back and the reason is shown.
+  const react = useCallback(async (checkin_id, kind, on) => {
+    const meId = data?.me.id
+    const change = list => on
+      ? [...list, { checkin_id, user_id: meId, kind }]
+      : list.filter(r => !(r.checkin_id === checkin_id && r.user_id === meId && r.kind === kind))
+    setData(d => ({ ...d, reactions: change(d.reactions) }))
+    try {
+      await store.setReaction(checkin_id, kind, on)
+    } catch (err) {
+      setData(d => ({ ...d, reactions: on ? d.reactions.filter(r => !(r.checkin_id === checkin_id && r.user_id === meId && r.kind === kind)) : [...d.reactions, { checkin_id, user_id: meId, kind }] }))
+      setError(err.message || '表情沒有送出')
+    }
+  }, [data?.me.id])
 
   function go(id) { setTab(id); history.replaceState(null, '', `#${id}`); window.scrollTo(0, 0) }
 
@@ -62,7 +77,7 @@ export function App() {
   if (!data) return <div className="app"><p className="loading fg-text-muted">載入中…</p></div>
   if (data.me.needsName) return <div className="app"><NamePrompt store={store} onDone={reload} /></div>
 
-  const props = { store, me: data.me, group: data.group, checkins: data.checkins, reload }
+  const props = { store, me: data.me, group: data.group, checkins: data.checkins, reactions: data.reactions, react, reload }
   const title = TABS.find(t => t.id === tab).label
   return (
     <div className="app">
@@ -72,6 +87,12 @@ export function App() {
         <button type="button" className="btn btn-float btn-square" aria-label="我的名字和小隊" onClick={() => go('friends')}>{initials(data.me.name)}</button>
       </div>
       <main className="app-main">
+        {error ? (
+          <div className="alert alert-danger" role="alert">
+            <div className="alert-body"><p className="alert-description">{error}</p></div>
+            <button type="button" className="btn btn-xs" onClick={() => setError('')}>知道了</button>
+          </div>
+        ) : null}
         {tab === 'checkin' ? <CheckIn {...props} /> : null}
         {tab === 'board' ? <Leaderboard {...props} /> : null}
         {tab === 'body' ? <Body store={store} records={data.inbody} reload={reload} /> : null}
