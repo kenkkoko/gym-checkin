@@ -33,46 +33,49 @@ export function CheckIn({ store, me, group, checkins, reactions, react, reload }
         <h1>{formatDay(now)}</h1>
       </header>
 
-      {todays ? <Done checkin={todays} store={store} reload={reload} reactions={reactions} members={members} /> : <Upload store={store} reload={reload} />}
-
-      {members.length > 1 ? <TodayFeed me={me} members={members} checkins={checkins} reactions={reactions} react={react} day={now} /> : null}
-
-      <section className="section sheet sheet-raised" aria-labelledby="week-title">
-        <div className="week-top">
+      <section className="sheet sheet-raised wk" aria-labelledby="week-title">
+        <div className="wk-top">
           <Ring value={weekCount} max={goal} />
-          <div className="week-copy">
-            <h2 id="week-title">本週 <span className="num">{weekCount} / {goal}</span> 次</h2>
-            <GoalPicker store={store} goal={goal} reload={reload} left={weekCount >= goal ? '這週達標了' : `還差 ${goal - weekCount} 次`} />
+          <div className="wk-copy">
+            <h2 id="week-title"><span className="sr-only">本週去了 {weekCount} 次，</span>{weekCount >= goal ? '本週達標了' : <>本週還差 <span className="num">{goal - weekCount}</span> 次</>}</h2>
+            <GoalPicker store={store} goal={goal} reload={reload} />
           </div>
+          <dl className="wk-stats">
+            <div><dt>連續達標</dt><dd><span className="num">{streak}</span><small>週</small></dd></div>
+            <div><dt>本月</dt><dd><span className="num">{monthCount}</span><small>次</small></dd></div>
+          </dl>
         </div>
-        <ol className="week" aria-label="這週每一天">
+        <ol className="wk-days" aria-label="這週每一天">
           {week.map(d => {
             const done = days.includes(d.date)
             return (
-              <li className="week-day" key={d.date} data-done={done || undefined} data-today={d.date === now || undefined}>
-                <span className="week-slot" aria-hidden="true" />
-                <span>{d.name}<span className="sr-only">{done ? '，有去' : '，沒去'}</span></span>
+              <li className="wk-day" key={d.date} data-done={done || undefined} data-today={d.date === now || undefined}>
+                {d.name}<span className="sr-only">{done ? '，有去' : '，沒去'}</span>
               </li>
             )
           })}
         </ol>
-        <p className="text-sm fg-text-muted m(0)">連續 <strong className="num fg-text-strong">{streak}</strong> 週達標，這個月去了 <strong className="num fg-text-strong">{monthCount}</strong> 次。</p>
       </section>
+
+      {todays ? <Done checkin={todays} store={store} reload={reload} reactions={reactions} members={members} /> : <Upload store={store} reload={reload} />}
+
+      {members.length > 1 ? <TodayFeed me={me} members={members} checkins={checkins} reactions={reactions} react={react} day={now} /> : null}
 
       {mine.length ? <History mine={mine} reactions={reactions} members={members} /> : null}
     </>
   )
 }
 
-/* This week's count as a full ring: a flat volt arc over a gray track. */
+/* This week's count as a ring, with the count written inside it. */
 function Ring({ value, max }) {
-  const r = 23
+  const r = 18
   const c = 2 * Math.PI * r
   const share = Math.min(value / max, 1)
   return (
-    <svg className="ring" width="56" height="56" viewBox="0 0 56 56" role="img" aria-label={`本週去了 ${value} 次，目標 ${max} 次`}>
-      <circle className="ring-track" cx="28" cy="28" r={r} />
-      <circle className="ring-fill" cx="28" cy="28" r={r} strokeDasharray={c} strokeDashoffset={c * (1 - share)} transform="rotate(-90 28 28)" />
+    <svg className="ring" width="44" height="44" viewBox="0 0 44 44" role="img" aria-label={`本週去了 ${value} 次，目標 ${max} 次`}>
+      <circle className="ring-track" cx="22" cy="22" r={r} />
+      <circle className="ring-fill" cx="22" cy="22" r={r} strokeDasharray={c} strokeDashoffset={c * (1 - share)} transform="rotate(-90 22 22)" />
+      <text className="ring-text num" x="22" y="22" textAnchor="middle" dominantBaseline="central" aria-hidden="true">{value}/{max}</text>
     </svg>
   )
 }
@@ -177,7 +180,7 @@ function Upload({ store, reload }) {
   )
 }
 
-function GoalPicker({ store, goal, reload, left }) {
+function GoalPicker({ store, goal, reload }) {
   const [busy, setBusy] = useState(false)
   async function change(e) {
     setBusy(true)
@@ -188,7 +191,7 @@ function GoalPicker({ store, goal, reload, left }) {
   // The line reads as text; a native select sits over it, so a tap opens the phone's own picker.
   return (
     <label className="goal">
-      <span aria-hidden="true">{left}，目標每週 <span className="num">{goal}</span> 次</span>
+      <span aria-hidden="true">目標每週 <span className="num">{goal}</span> 次</span>
       <ChevronIcon className="icon" aria-hidden="true" />
       <select className="goal-select" aria-label="每週目標次數" value={goal} onChange={change} disabled={busy}>
         {[1, 2, 3, 4, 5, 6, 7].map(n => <option key={n} value={n}>每週 {n} 次</option>)}
