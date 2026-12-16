@@ -37,9 +37,9 @@ function seedState() {
   // Friends have left a few reactions on your last check-ins, so you can see what arrives.
   const mineRecent = checkins.filter(c => c.user_id === ME).slice(-3)
   const reactions = mineRecent.flatMap((c, i) => [
-    { checkin_id: c.id, user_id: 'f-azhe', kind: ['zap', 'like', 'heart'][i] },
-    ...(i !== 1 ? [{ checkin_id: c.id, user_id: 'f-mei', kind: 'heart' }] : []),
-    ...(i === 2 ? [{ checkin_id: c.id, user_id: 'f-leo', kind: 'party' }] : []),
+    { checkin_id: c.id, user_id: 'f-azhe', emoji: ['💪', '👍', '🔥'][i] },
+    ...(i !== 1 ? [{ checkin_id: c.id, user_id: 'f-mei', emoji: '❤️' }] : []),
+    ...(i === 2 ? [{ checkin_id: c.id, user_id: 'f-leo', emoji: '🎉' }] : []),
   ])
   return {
     me: { id: ME, name: 'Kai', color: 'blue' },
@@ -53,13 +53,13 @@ function seedState() {
 
 let state
 async function load() {
-  if (!state) state = (await kv.get('state-v4')) || seedState()
+  if (!state) state = (await kv.get('state-v5')) || seedState()
   // Coming back another day: the two friends go again, so today's feed is never empty in the demo.
   const now = today()
   if (!state.checkins.some(c => c.user_id === 'f-azhe' && c.local_date === now)) state.checkins.push(...friendsToday(now))
   return state
 }
-async function save() { await kv.set('state-v4', state) }
+async function save() { await kv.set('state-v5', state) }
 
 const withUrl = item => ({ ...item, photo_url: item.photo ? URL.createObjectURL(item.photo) : item.demo_photo || null })
 
@@ -116,12 +116,12 @@ export function createLocalStore() {
       const visible = new Set(s.checkins.filter(c => c.user_id === ME || c.local_date === today()).map(c => c.id))
       return (s.reactions || []).filter(r => visible.has(r.checkin_id))
     },
-    async setReaction(checkin_id, kind, on) {
+    async setReaction(checkin_id, emoji, on) {
       const s = await load()
       const c = s.checkins.find(x => x.id === checkin_id)
       if (!c || c.user_id === ME || c.local_date !== today()) throw new Error('只能在朋友今天的打卡下按表情。')
-      const rest = (s.reactions || []).filter(r => !(r.checkin_id === checkin_id && r.user_id === ME && r.kind === kind))
-      state.reactions = on ? [...rest, { checkin_id, user_id: ME, kind }] : rest
+      const rest = (s.reactions || []).filter(r => !(r.checkin_id === checkin_id && r.user_id === ME && r.emoji === emoji))
+      state.reactions = on ? [...rest, { checkin_id, user_id: ME, emoji }] : rest
       await save()
     },
     async addCheckin({ photo, note, local_date, location }) {

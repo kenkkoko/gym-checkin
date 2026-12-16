@@ -72,15 +72,15 @@ export function createSupabaseStore(url, key) {
       return rows.map(r => ({ ...r, photo_url: urls.get(r.photo_path) || null }))
     },
     async listReactions() {
-      return check(await sb.from('gym_reactions').select('checkin_id, user_id, kind'))
+      return check(await sb.from('gym_reactions').select('checkin_id, user_id, emoji').order('created_at'))
     },
-    async setReaction(checkin_id, kind, on) {
+    async setReaction(checkin_id, emoji, on) {
       if (on) {
-        const { error } = await sb.from('gym_reactions').insert({ checkin_id, kind })
+        const { error } = await sb.from('gym_reactions').insert({ checkin_id, emoji })
         if (error && error.code !== '23505') throw new Error(error.code === '42501' ? '只能在朋友今天的打卡下按表情。' : error.message)
       } else {
         const id = await uid()
-        check(await sb.from('gym_reactions').delete().match({ checkin_id, kind, user_id: id }))
+        check(await sb.from('gym_reactions').delete().match({ checkin_id, emoji, user_id: id }))
       }
     },
     async addCheckin({ photo, note, local_date, location }) {

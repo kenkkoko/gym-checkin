@@ -83,13 +83,14 @@ alter policy "gym photos read" on storage.objects using (
   )
 );
 
--- Reactions: one of each kind per person per check-in; pressing again takes it back.
+-- Reactions: any emoji the person picks, once each per check-in; pressing again takes it back.
 create table public.gym_reactions (
   checkin_id uuid not null references public.gym_checkins(id) on delete cascade,
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  kind text not null check (kind in ('like', 'heart', 'zap', 'party', 'smile')),
+  -- One emoji (a grapheme can be several code points, like a flag or a family), no spaces.
+  emoji text not null check (char_length(emoji) between 1 and 16 and emoji !~ '\s'),
   created_at timestamptz not null default now(),
-  primary key (checkin_id, user_id, kind)
+  primary key (checkin_id, user_id, emoji)
 );
 create index gym_reactions_user_idx on public.gym_reactions(user_id);
 

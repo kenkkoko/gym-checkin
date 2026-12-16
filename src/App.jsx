@@ -46,16 +46,16 @@ export function App() {
   useEffect(() => { if (session) reload(); else setData(null) }, [session, reload])
 
   // A reaction shows at once; if saving fails it goes back and the reason is shown.
-  const react = useCallback(async (checkin_id, kind, on) => {
+  const react = useCallback(async (checkin_id, emoji, on) => {
     const meId = data?.me.id
     const change = list => on
-      ? [...list, { checkin_id, user_id: meId, kind }]
-      : list.filter(r => !(r.checkin_id === checkin_id && r.user_id === meId && r.kind === kind))
+      ? [...list, { checkin_id, user_id: meId, emoji }]
+      : list.filter(r => !(r.checkin_id === checkin_id && r.user_id === meId && r.emoji === emoji))
     setData(d => ({ ...d, reactions: change(d.reactions) }))
     try {
-      await store.setReaction(checkin_id, kind, on)
+      await store.setReaction(checkin_id, emoji, on)
     } catch (err) {
-      setData(d => ({ ...d, reactions: on ? d.reactions.filter(r => !(r.checkin_id === checkin_id && r.user_id === meId && r.kind === kind)) : [...d.reactions, { checkin_id, user_id: meId, kind }] }))
+      setData(d => ({ ...d, reactions: on ? d.reactions.filter(r => !(r.checkin_id === checkin_id && r.user_id === meId && r.emoji === emoji)) : [...d.reactions, { checkin_id, user_id: meId, emoji }] }))
       setError(err.message || '表情沒有送出')
     }
   }, [data?.me.id])

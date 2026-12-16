@@ -133,11 +133,15 @@
   .feed-head { display: flex; align-items: center; gap: .5rem; }
   .feed-name { flex: 1; min-width: 0; color: var(--color-text-strong); font-weight: var(--font-weight-semibold); font-size: var(--text-sm); }
   .feed-note { margin: 0; color: var(--color-text-strong); font-size: var(--text-md); }
-  /* An answer nobody has given yet shows only its icon, not a 0. */
-  .reaction[data-none]:not(:has(.reaction-input:checked)) .reaction-count { display: none; }
   .got-summary { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem .5rem; }
   .got-tally { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; list-style: none; }
-  .got-tally .badge { gap: .25rem; --icon-size: .875rem; }
+  .got-tally .badge { gap: .25rem; }
+  /* The emoji picker: a grid of common ones, then a field for any other. */
+  .emoji-pop { --popover-padding: .625rem; }
+  .emoji-grid { display: grid; grid-template-columns: repeat(6, 2.5rem); gap: .25rem; }
+  .emoji-btn { --btn-height: 2.5rem; --btn-font-size: 1.375rem; }
+  .emoji-own { display: flex; gap: .375rem; align-items: center; margin-top: .5rem; }
+  .emoji-own .input-group { flex: 1; min-width: 0; }
   /* A history thumbnail that opens the photo large. */
   .thumb-btn { display: block; padding: 0; border: 0; background: none; border-radius: .75rem; cursor: zoom-in; }
   .thumb-btn:focus-visible { outline: 2px solid var(--color-text-strong); outline-offset: 2px; }
