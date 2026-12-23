@@ -7,6 +7,11 @@ export const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() 
 
 /** Monday of the week that holds the day. */
 export const weekStart = s => { const d = parseYmd(s); const back = (d.getDay() + 6) % 7; d.setDate(d.getDate() - back); return ymd(d) }
+/** The local day a check-in was posted, which is later than its own day when it was made up. */
+export const postedDay = c => (c.checked_at ? ymd(new Date(c.checked_at)) : null)
+export const isMadeUp = c => !!c.checked_at && postedDay(c) > c.local_date
+/** On the group's board today: made for today, or a missed day posted today. */
+export const onBoard = (c, now = today()) => c.local_date === now || postedDay(c) === now
 export const monthStart = s => s.slice(0, 8) + '01'
 export const yearStart = s => s.slice(0, 5) + '01-01'
 

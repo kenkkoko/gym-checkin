@@ -1,6 +1,6 @@
 // Demo store: everything lives in this browser, with three made-up friends so the comparison has something to show.
 import * as kv from '../idb.js'
-import { addDays, parseYmd, today } from '../dates.js'
+import { addDays, onBoard, parseYmd, today, weekStart } from '../dates.js'
 
 const ME = 'me'
 const FRIENDS = [
@@ -21,8 +21,6 @@ function seedState() {
       if (rand() < f.rate / 1.4) checkins.push({ id: `${f.id}-${i}`, user_id: f.id, local_date: addDays(now, -i), checked_at: null, note: null, photo: null })
     }
   }
-  // Two friends already went today, with a note and a picture, so the day's feed has something in it.
-  checkins.push(...friendsToday(now))
   for (let i = 430; i >= 1; i--) {
     const day = parseYmd(addDays(now, -i)).getDay()
     // A few recent ones carry a made-up location (a public spot in Taipei) so the map link can be tried.
@@ -56,17 +54,23 @@ async function load() {
   if (!state) state = (await kv.get('state-v5')) || seedState()
   // Coming back another day: the two friends go again, so today's feed is never empty in the demo.
   const now = today()
-  if (!state.checkins.some(c => c.user_id === 'f-azhe' && c.local_date === now)) state.checkins.push(...friendsToday(now))
+  if (!state.checkins.some(c => c.user_id === 'f-azhe' && c.local_date === now)) {
+    const fresh = friendsToday(now)
+    state.checkins = state.checkins.filter(c => !fresh.some(f => f.user_id === c.user_id && f.local_date === c.local_date)).concat(fresh)
+  }
   return state
 }
 async function save() { await kv.set('state-v5', state) }
 
 const withUrl = item => ({ ...item, photo_url: item.photo ? URL.createObjectURL(item.photo) : item.demo_photo || null })
 
+// Two friends went today, and Leo makes up yesterday, unless that was last week.
 function friendsToday(day) {
+  const missed = addDays(day, -1)
   return [
     { id: `f-azhe-${day}`, user_id: 'f-azhe', local_date: day, checked_at: atHour(7, 12), note: '早上腿日，深蹲 5x5', photo: null, demo_photo: demoPhoto('rack') },
     { id: `f-mei-${day}`, user_id: 'f-mei', local_date: day, checked_at: atHour(12, 40), note: '午休跑了 5 公里', photo: null, demo_photo: demoPhoto('run') },
+    ...(missed >= weekStart(day) ? [{ id: `f-leo-late-${day}`, user_id: 'f-leo', local_date: missed, checked_at: atHour(9, 5), note: '昨天練背忘了打卡', photo: null, demo_photo: demoPhoto('rack') }] : []),
   ]
 }
 
@@ -87,8 +91,8 @@ function demoPhoto(kind) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
-// Group mates' check-ins only show their photo and note on the day they were made, as in the real version.
-const forViewer = c => c.user_id === ME || c.local_date === today()
+// Group mates' check-ins only show their photo and note on the day they were posted, as in the real version.
+const forViewer = c => c.user_id === ME || onBoard(c)
   ? c
   : { id: c.id, user_id: c.user_id, local_date: c.local_date, checked_at: null, note: null, photo: null }
 
@@ -113,21 +117,26 @@ export function createLocalStore() {
     async listCheckins() { return (await load()).checkins.map(forViewer).map(withUrl) },
     async listReactions() {
       const s = await load()
-      const visible = new Set(s.checkins.filter(c => c.user_id === ME || c.local_date === today()).map(c => c.id))
+      const visible = new Set(s.checkins.filter(c => c.user_id === ME || onBoard(c)).map(c => c.id))
       return (s.reactions || []).filter(r => visible.has(r.checkin_id))
     },
     async setReaction(checkin_id, emoji, on) {
       const s = await load()
       const c = s.checkins.find(x => x.id === checkin_id)
-      if (!c || c.user_id === ME || c.local_date !== today()) throw new Error('只能在朋友今天的打卡下按表情。')
+      if (!c || c.user_id === ME || !onBoard(c)) throw new Error('只能在朋友今天貼出來的打卡下按表情。')
       const rest = (s.reactions || []).filter(r => !(r.checkin_id === checkin_id && r.user_id === ME && r.emoji === emoji))
       state.reactions = on ? [...rest, { checkin_id, user_id: ME, emoji }] : rest
       await save()
     },
     async addCheckin({ photo, note, local_date, location }) {
       await load()
-      if (state.checkins.some(c => c.user_id === ME && c.local_date === local_date)) throw new Error('今天已經打過卡了。')
+      if (state.checkins.some(c => c.user_id === ME && c.local_date === local_date)) throw new Error('這天已經打過卡了。')
       state.checkins.push({ id: `me-${Date.now()}`, user_id: ME, local_date, checked_at: new Date().toISOString(), note: note || null, photo: photo || null, lat: location?.lat ?? null, lng: location?.lng ?? null, accuracy_m: location?.accuracy ?? null })
+      await save()
+    },
+    async addCheckinPhoto(checkin, photo) {
+      await load()
+      state.checkins = state.checkins.map(c => (c.id === checkin.id ? { ...c, photo } : c))
       await save()
     },
     async deleteCheckin(id) {

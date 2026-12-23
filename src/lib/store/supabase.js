@@ -61,7 +61,7 @@ export function createSupabaseStore(url, key) {
     },
 
     // Your own check-ins come whole; group mates' come through gym_group_checkins,
-    // which only carries the photo and note of today's check-in.
+    // which only carries the photo and note of what was posted today.
     async listCheckins() {
       const id = await uid()
       const [own, mates] = await Promise.all([
@@ -78,7 +78,7 @@ export function createSupabaseStore(url, key) {
     async setReaction(checkin_id, emoji, on) {
       if (on) {
         const { error } = await sb.from('gym_reactions').insert({ checkin_id, emoji })
-        if (error && error.code !== '23505') throw new Error(error.code === '42501' ? '只能在朋友今天的打卡下按表情。' : error.message)
+        if (error && error.code !== '23505') throw new Error(error.code === '42501' ? '只能在朋友今天貼出來的打卡下按表情。' : error.message)
       } else {
         const id = await uid()
         check(await sb.from('gym_reactions').delete().match({ checkin_id, emoji, user_id: id }))
@@ -94,7 +94,17 @@ export function createSupabaseStore(url, key) {
       })
       if (error) {
         if (path) await sb.storage.from(BUCKET).remove([path])
-        throw new Error(error.code === '23505' ? '今天已經打過卡了。' : error.message)
+        throw new Error(error.code === '23505' ? '這天已經打過卡了。' : error.code === '42501' ? '只能打這週的卡，這天已經過了。' : error.message)
+      }
+    },
+    async addCheckinPhoto(checkin, photo) {
+      const id = await uid()
+      const path = `${id}/checkins/${checkin.local_date}-${crypto.randomUUID().slice(0, 8)}.jpg`
+      check(await sb.storage.from(BUCKET).upload(path, photo, { contentType: 'image/jpeg' }))
+      const { data, error } = await sb.from('gym_checkins').update({ photo_path: path }).eq('id', checkin.id).select('id')
+      if (error || !data.length) {
+        await sb.storage.from(BUCKET).remove([path])
+        throw new Error(error?.message || '這次打卡不能再補照片了。')
       }
     },
     async deleteCheckin(id) {

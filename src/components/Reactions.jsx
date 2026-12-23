@@ -38,7 +38,7 @@ export function ReactionBar({ checkin, reactions, me, onReact, name }) {
   }
 
   return (
-    <div className="reaction-group" role="group" aria-label={`對${name}今天的打卡按表情`}>
+    <div className="reaction-group" role="group" aria-label={`對${name}的打卡按表情`}>
       {emojisOf(mine).map(emoji => {
         const others = mine.filter(r => r.emoji === emoji && r.user_id !== me.id).length
         const given = mine.some(r => r.emoji === emoji && r.user_id === me.id)
