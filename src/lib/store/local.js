@@ -104,6 +104,18 @@ export function createLocalStore() {
     async signIn() {},
     async signInWithGoogle() {},
     async signOut() {},
+    async listNotices() {
+      const s = await load()
+      const read = new Set(s.read || [])
+      const photos = s.checkins.filter(c => c.user_id !== ME && onBoard(c) && (c.photo || c.demo_photo))
+        .map(c => ({ id: `p-${c.id}`, actor_id: c.user_id, checkin_id: c.id, kind: 'photo', emoji: '', for_day: c.local_date, created_at: c.checked_at }))
+      const got = (s.reactions || []).filter(r => r.user_id !== ME).map(r => {
+        const c = s.checkins.find(x => x.id === r.checkin_id)
+        return c && { id: `r-${c.id}-${r.user_id}-${r.emoji}`, actor_id: r.user_id, checkin_id: c.id, kind: 'reaction', emoji: r.emoji, for_day: c.local_date, created_at: new Date(parseYmd(c.local_date).getTime() + 20 * 3600000).toISOString() }
+      }).filter(Boolean)
+      return [...photos, ...got].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 30).map(n => ({ ...n, read_at: read.has(n.id) ? n.created_at : null }))
+    },
+    async readNotices() { const ids = (await this.listNotices()).map(n => n.id); state.read = ids; await save() },
     async getMe() { const me = (await load()).me; return { goal: 3, ...me } },
     async updateProfile(name) { await load(); state.me = { ...state.me, name }; await save() },
     async updateGoal(goal) { await load(); state.me = { ...state.me, goal }; await save() },

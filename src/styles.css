@@ -37,7 +37,7 @@
   .loading { padding: 3rem 1rem; text-align: center; }
   .app-main { flex: 1; padding: .875rem 1rem 7.5rem; display: flex; flex-direction: column; gap: .75rem; }
   /* Top row, as in the Muse direction: a round button, the page's name in a pill, your initials in a round button. */
-  .topbar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .75rem; padding: 1rem 1rem 0; }
+  .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .75rem; padding: 1rem 1rem 0; }
   .topbar-title { justify-self: center; padding: .4375rem .875rem; border-radius: 999px; background: var(--color-surface-raised); box-shadow: 0 0 0 var(--contour-width) var(--color-line-contour); font-size: var(--text-sm); font-weight: var(--font-weight-semibold); color: var(--color-text-strong); }
   .app-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .375rem .25rem 0; }
   .app-head h1 { margin: 0; font-size: 1.375rem; font-weight: var(--font-weight-semibold); color: var(--color-text-strong); letter-spacing: -0.01em; }
@@ -156,4 +156,19 @@
   .thumb-btn:focus-visible { outline: 2px solid var(--color-text-strong); outline-offset: 2px; }
   .history-more { align-self: center; }
   .lightbox-caption { display: flex; flex-direction: column; gap: .375rem; }
+  .topbar > :first-child { justify-self: start; }
+  .topbar-end { justify-self: end; display: flex; gap: .5rem; }
+  .bell { position: relative; }
+  .notices { display: flex; flex-direction: column; gap: 1rem; }
+  .push-row { padding: .75rem .875rem; border-radius: 1.125rem; background: var(--color-surface-chip); }
+  .notice { width: 100%; text-align: start; }
+  .notice .list-title, .notice .list-description { display: block; }
+  .notice-new { display: inline-block; width: .5rem; height: .5rem; margin-inline-end: .375rem; border-radius: 999px; background: var(--color-volt-mark); }
+  /* Your photos: three across, the day of the month in the corner. */
+  .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .375rem; margin: 0; padding: 0; list-style: none; }
+  .photo-cell { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: .875rem; overflow: hidden; background: var(--color-surface-chip); cursor: zoom-in; }
+  .photo-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-cell:focus-visible { outline: 2px solid var(--color-text-strong); outline-offset: 2px; }
+  .photo-day { position: absolute; inset-block-end: .375rem; inset-inline-start: .375rem; min-width: 1.375rem; padding: .125rem .3125rem; border-radius: 999px; background: var(--color-surface-raised); color: var(--color-text-strong); font-size: var(--text-xs); font-weight: var(--font-weight-semibold); text-align: center; }
+  .viewer-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 }

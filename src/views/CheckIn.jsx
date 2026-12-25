@@ -9,7 +9,7 @@ import { addDays, formatDay, formatShort, formatTime, isMadeUp, monthStart, onBo
 import { goalStreak, WEEKLY_GOAL } from '../lib/stats.js'
 import { mapsUrl, readLocation } from '../lib/location.js'
 import { CHECKIN_PHOTO, compressImage } from '../lib/image.js'
-import XIcon from '@master/icons-react/native/16/soft/x'
+import { PhotoViewer } from '../components/PhotoViewer.jsx'
 import { Avatar } from '../components/Avatar.jsx'
 import { ReactionBar, ReactionSummary, reactionCount } from '../components/Reactions.jsx'
 
@@ -311,13 +311,9 @@ function TodayFeed({ me, members, checkins, reactions, react, day }) {
 function History({ mine, reactions, members }) {
   const [all, setAll] = useState(false)
   const [open, setOpen] = useState(null)
-  const [ratio, setRatio] = useState('3 / 4')
-  const dialogRef = useRef(null)
   const sorted = [...mine].sort((a, b) => b.local_date.localeCompare(a.local_date))
   const shown = all ? sorted : sorted.slice(0, 9)
   const withPhotos = mine.filter(c => c.photo_url).length
-
-  function show(c) { setOpen(c); dialogRef.current?.showModal() }
 
   return (
     <section className="section sheet sheet-raised recent" aria-labelledby="history-title">
@@ -332,7 +328,7 @@ function History({ mine, reactions, members }) {
             <li className="list-row" key={c.id}>
               <span className="list-media">
                 {c.photo_url
-                  ? <button type="button" className="thumb-btn" onClick={() => show(c)} aria-label={`看 ${formatShort(c.local_date)} 的照片`}><img className="thumb" src={c.photo_url} alt="" loading="lazy" /></button>
+                  ? <button type="button" className="thumb-btn" onClick={() => setOpen(c)} aria-label={`看 ${formatShort(c.local_date)} 的照片`}><img className="thumb" src={c.photo_url} alt="" loading="lazy" /></button>
                   : <span className="thumb" aria-hidden="true"><DumbbellIcon className="icon" /></span>}
               </span>
               <div className="list-body">
@@ -355,16 +351,7 @@ function History({ mine, reactions, members }) {
       ) : null}
       <p className="text-xs fg-text-muted m(0)">朋友只看得到你今天貼的照片和一句話（包含今天補打的），之前的只有你自己看得到。</p>
 
-      <dialog className="lightbox" ref={dialogRef} style={{ '--lightbox-ratio': ratio }} closedby="any" aria-label={open ? `${formatDay(open.local_date)} 的健身房照片` : '照片'} onClose={() => setOpen(null)}>
-        {open?.photo_url ? <img className="lightbox-media" onLoad={e => setRatio(`${e.target.naturalWidth} / ${e.target.naturalHeight}`)} src={open.photo_url} alt={`${formatDay(open.local_date)} 的健身房照片`} /> : null}
-        {open ? (
-          <div className="lightbox-caption text-sm">
-            <span>{formatDay(open.local_date)}{open.note ? `　${open.note}` : ''}</span>
-            <ReactionSummary checkinId={open.id} reactions={reactions} members={members} />
-          </div>
-        ) : null}
-        <button type="button" className="btn btn-sm btn-square lightbox-close" onClick={() => dialogRef.current?.close()} aria-label="關閉"><XIcon className="icon" aria-hidden="true" /></button>
-      </dialog>
+      <PhotoViewer checkin={open} onClose={() => setOpen(null)} reactions={reactions} members={members} />
     </section>
   )
 }

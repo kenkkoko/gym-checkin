@@ -1,5 +1,6 @@
 // The real store: Supabase auth, tables prefixed gym_, and the private gym-photos bucket.
 import { createClient } from '@supabase/supabase-js'
+import { turnOffPush } from '../push.js'
 import { CHECKIN_PHOTO, INBODY_PHOTO, compressImage } from '../image.js'
 
 const BUCKET = 'gym-photos'
@@ -15,6 +16,9 @@ export function createSupabaseStore(url, key) {
     return new Map((data || []).map(d => [d.path, d.signedUrl]))
   }
 
+  // Asks the server to send phone notifications for what was just done. The action itself is already saved, so a failure here is silent.
+  const tellFriends = () => { sb.functions.invoke('gym-push', { method: 'POST' }).catch(() => {}) }
+
   const check = ({ data, error }) => { if (error) throw new Error(error.message); return data }
 
   return {
@@ -27,7 +31,25 @@ export function createSupabaseStore(url, key) {
     async signInWithGoogle() {
       check(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }))
     },
-    async signOut() { await sb.auth.signOut() },
+    async signOut() {
+      // This phone stops getting this person's notifications.
+      await turnOffPush(this).catch(() => {})
+      await sb.auth.signOut()
+    },
+    async listNotices() {
+      return check(await sb.from('gym_notifications').select('id, actor_id, checkin_id, kind, emoji, for_day, created_at, read_at').order('created_at', { ascending: false }).limit(30))
+    },
+    async readNotices() {
+      const id = await uid()
+      check(await sb.from('gym_notifications').update({ read_at: new Date().toISOString() }).eq('user_id', id).is('read_at', null))
+    },
+    async pushKey() {
+      const { data, error } = await sb.functions.invoke('gym-push', { method: 'GET' })
+      if (error || !data?.publicKey) throw new Error('通知服務連不上，等一下再試。')
+      return data.publicKey
+    },
+    async savePush({ endpoint, p256dh, auth }) { check(await sb.rpc('gym_save_push', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth })) },
+    async dropPush(endpoint) { check(await sb.rpc('gym_drop_push', { p_endpoint: endpoint })) },
 
     async getMe() {
       const id = await uid()
@@ -79,6 +101,7 @@ export function createSupabaseStore(url, key) {
       if (on) {
         const { error } = await sb.from('gym_reactions').insert({ checkin_id, emoji })
         if (error && error.code !== '23505') throw new Error(error.code === '42501' ? '只能在朋友今天貼出來的打卡下按表情。' : error.message)
+        tellFriends()
       } else {
         const id = await uid()
         check(await sb.from('gym_reactions').delete().match({ checkin_id, emoji, user_id: id }))
@@ -96,6 +119,7 @@ export function createSupabaseStore(url, key) {
         if (path) await sb.storage.from(BUCKET).remove([path])
         throw new Error(error.code === '23505' ? '這天已經打過卡了。' : error.code === '42501' ? '只能打這週的卡，這天已經過了。' : error.message)
       }
+      if (photo) tellFriends()
     },
     async addCheckinPhoto(checkin, photo) {
       const id = await uid()
@@ -106,6 +130,7 @@ export function createSupabaseStore(url, key) {
         await sb.storage.from(BUCKET).remove([path])
         throw new Error(error?.message || '這次打卡不能再補照片了。')
       }
+      tellFriends()
     },
     async deleteCheckin(id) {
       const row = check(await sb.from('gym_checkins').delete().eq('id', id).select('photo_path').single())

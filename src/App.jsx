@@ -2,10 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import CameraIcon from '@master/icons-react/native/20/soft/camera'
 import TrophyIcon from '@master/icons-react/native/20/soft/trophy'
 import HeartIcon from '@master/icons-react/native/20/soft/heart-pulse'
+import ImagesIcon from '@master/icons-react/native/20/soft/images'
 import UsersIcon from '@master/icons-react/native/20/soft/users'
 import RefreshIcon from '@master/icons-react/native/20/soft/refresh'
 import { initials } from './lib/colors.js'
 import { store } from './lib/store/index.js'
+import { refreshPush } from './lib/push.js'
+import { today } from './lib/dates.js'
+import { Notices } from './components/Notices.jsx'
+import { Photos } from './views/Photos.jsx'
 import { CheckIn } from './views/CheckIn.jsx'
 import { Leaderboard } from './views/Leaderboard.jsx'
 import { Body } from './views/Body.jsx'
@@ -15,6 +20,7 @@ import { Auth, NamePrompt } from './views/Auth.jsx'
 const TABS = [
   { id: 'checkin', label: '打卡', Icon: CameraIcon },
   { id: 'board', label: '排行', Icon: TrophyIcon },
+  { id: 'photos', label: '照片', Icon: ImagesIcon },
   { id: 'body', label: '身體', Icon: HeartIcon },
   { id: 'friends', label: '朋友', Icon: UsersIcon },
 ]
@@ -23,6 +29,7 @@ export function App() {
   const [session, setSession] = useState(undefined)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
+  const [notices, setNotices] = useState([])
   const [tab, setTab] = useState(() => TABS.some(t => t.id === location.hash.slice(1)) ? location.hash.slice(1) : 'checkin')
 
   useEffect(() => {
@@ -44,6 +51,39 @@ export function App() {
   }, [])
 
   useEffect(() => { if (session) reload(); else setData(null) }, [session, reload])
+
+  // Notices: looked up on opening, on coming back to the app, every minute while it is open, and when a push arrives.
+  // Something new also refreshes the page, so the photo it is about is there.
+  const ready = !!data?.me && !data.me.needsName
+  const seen = useRef(null)
+  useEffect(() => {
+    if (!ready) return
+    let live = true
+    const look = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const list = await store.listNotices()
+        if (!live) return
+        setNotices(list)
+        if (seen.current && list.some(n => !seen.current.has(n.id))) reload()
+        seen.current = new Set(list.map(n => n.id))
+      } catch { /* tried again in a minute */ }
+    }
+    const fromPush = e => { if (e.data === 'gym-news') look(); else if (TABS.some(t => t.id === e.data?.open)) { go(e.data.open); look() } }
+    look()
+    refreshPush(store).catch(() => {})
+    const timer = setInterval(look, 60000)
+    document.addEventListener('visibilitychange', look)
+    navigator.serviceWorker?.addEventListener('message', fromPush)
+    return () => { live = false; seen.current = null; clearInterval(timer); document.removeEventListener('visibilitychange', look); navigator.serviceWorker?.removeEventListener('message', fromPush) }
+  }, [ready, reload])
+
+  async function readNotices() {
+    setNotices(list => list.map(n => (n.read_at ? n : { ...n, read_at: new Date().toISOString() })))
+    await store.readNotices().catch(() => {})
+  }
+  // A mate's photo is on the check-in page; a reaction to an older day of yours is with your photos.
+  function openNotice(n) { go(n.kind === 'photo' || n.for_day === today() ? 'checkin' : 'photos') }
 
   // Once per visit, quietly shrink any of your own photos that are still large.
   const shrunk = useRef(false)
@@ -93,7 +133,10 @@ export function App() {
       <div className="topbar">
         <button type="button" className="btn btn-float btn-square" aria-label="重新整理，看朋友最新的打卡" onClick={reload}><RefreshIcon className="icon" aria-hidden="true" /></button>
         <span className="topbar-title">{title}</span>
-        <button type="button" className="btn btn-float btn-square" aria-label="我的名字和小隊" onClick={() => go('friends')}>{initials(data.me.name)}</button>
+        <div className="topbar-end">
+          <Notices store={store} notices={notices} members={data.group?.members || [data.me]} onRead={readNotices} onOpen={openNotice} />
+          <button type="button" className="btn btn-float btn-square" aria-label="我的名字和小隊" onClick={() => go('friends')}>{initials(data.me.name)}</button>
+        </div>
       </div>
       <main className="app-main">
         {error ? (
@@ -104,6 +147,7 @@ export function App() {
         ) : null}
         {tab === 'checkin' ? <CheckIn {...props} /> : null}
         {tab === 'board' ? <Leaderboard {...props} /> : null}
+        {tab === 'photos' ? <Photos {...props} /> : null}
         {tab === 'body' ? <Body store={store} records={data.inbody} reload={reload} /> : null}
         {tab === 'friends' ? <Friends {...props} /> : null}
       </main>
