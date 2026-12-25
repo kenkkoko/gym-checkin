@@ -162,7 +162,7 @@ function Upload({ day, isToday, store, reload }) {
           <img className="preview" src={preview} alt="準備上傳的健身房照片" />
         </div>
       ) : (
-        <div className="pick">
+        <div className={isToday ? 'pick pick-camera' : 'pick'}>
           {isToday ? (
             <label className="dropzone">
               <input ref={fileRef} type="file" className="dropzone-input" accept="image/*" capture="environment" onChange={choose} />
@@ -170,10 +170,10 @@ function Upload({ day, isToday, store, reload }) {
               <span className="dropzone-title">拍照</span>
             </label>
           ) : null}
-          <label className="dropzone">
+          <label className={isToday ? 'dropzone px-xs' : 'dropzone'}>
             <input ref={isToday ? undefined : fileRef} type="file" className="dropzone-input" accept="image/*" onChange={choose} />
             <span className="cam-tile" aria-hidden="true"><ImagesIcon className="icon" /></span>
-            <span className="dropzone-title">從相簿選</span>
+            <span className="dropzone-title">{isToday ? '相簿' : '從相簿選'}</span>
           </label>
         </div>
       )}
