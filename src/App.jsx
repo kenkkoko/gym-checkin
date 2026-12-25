@@ -25,11 +25,17 @@ const TABS = [
   { id: 'friends', label: '朋友', Icon: UsersIcon },
 ]
 
+const googlePhoto = meta => {
+  const url = meta?.avatar_url || meta?.picture
+  return /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(url || '') ? url : null
+}
+
 export function App() {
   const [session, setSession] = useState(undefined)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [notices, setNotices] = useState([])
+  const [photoFailed, setPhotoFailed] = useState(false)
   const [tab, setTab] = useState(() => TABS.some(t => t.id === location.hash.slice(1)) ? location.hash.slice(1) : 'checkin')
 
   useEffect(() => {
@@ -127,6 +133,8 @@ export function App() {
   if (data.me.needsName) return <div className="app"><NamePrompt store={store} onDone={reload} /></div>
 
   const props = { store, me: data.me, group: data.group, checkins: data.checkins, reactions: data.reactions, react, reload }
+  // The photo that comes with a Google sign-in; people who sign in by email have none and keep their initials.
+  const picture = photoFailed ? null : googlePhoto(session.user?.user_metadata)
   const title = TABS.find(t => t.id === tab).label
   return (
     <div className="app">
@@ -135,7 +143,13 @@ export function App() {
         <span className="topbar-title">{title}</span>
         <div className="topbar-end">
           <Notices store={store} notices={notices} members={data.group?.members || [data.me]} onRead={readNotices} onOpen={openNotice} />
-          <button type="button" className="btn btn-float btn-square" aria-label="我的名字和小隊" onClick={() => go('friends')}>{initials(data.me.name)}</button>
+          <button type="button" className="btn btn-float btn-square" aria-label="我的名字和小隊" onClick={() => go('friends')}>
+            {picture ? (
+              <span className="avatar my-photo" aria-hidden="true">
+                <img className="avatar-image" src={picture} alt="" referrerPolicy="no-referrer" onError={() => setPhotoFailed(true)} />
+              </span>
+            ) : initials(data.me.name)}
+          </button>
         </div>
       </div>
       <main className="app-main">
