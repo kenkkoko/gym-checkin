@@ -132,11 +132,14 @@
   /* The day the panel below is about. */
   .wk-day[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--color-surface-raised), 0 0 0 3.5px var(--color-text-strong); font-weight: var(--font-weight-semibold); }
   .wk-day:focus-visible { outline: 2px solid var(--color-text-strong); outline-offset: 5px; }
-  /* Today: a big camera tile with a slim album one beside it. A missed day has the album alone. */
+  /* Today, as on a phone's camera: the whole tile takes a photo, its button toward the right, and the album sits in the bottom-left corner.
+     A missed day has the album alone. */
   .pick { display: grid; gap: .5rem; }
-  .pick-camera { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
-  .pick-camera > :first-child .cam-tile { width: 4rem; height: 4rem; border-radius: 1.25rem; --icon-size: 1.75rem; }
-  .pick-camera > :last-child .cam-tile { width: 2.25rem; height: 2.25rem; border-radius: .75rem; }
+  .pick-camera > * { grid-area: 1 / 1; }
+  .pick-camera > :first-child { min-height: 10rem; }
+  .pick-camera > :first-child .cam-tile { width: 4.5rem; height: 4.5rem; border-radius: 1.375rem; --icon-size: 2rem; }
+  .pick-camera > :last-child { --dropzone-background: var(--color-surface-raised); place-self: end start; z-index: 1; width: 4.5rem; min-height: 4.5rem; margin: .625rem; }
+  .pick-camera > :last-child .cam-tile { width: 2rem; height: 2rem; border-radius: .625rem; }
   .pick .dropzone { justify-content: center; }
   .add-photo { flex-direction: row; justify-content: center; gap: .75rem; min-height: 0; }
 

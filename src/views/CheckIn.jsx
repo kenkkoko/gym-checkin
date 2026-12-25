@@ -164,13 +164,13 @@ function Upload({ day, isToday, store, reload }) {
       ) : (
         <div className={isToday ? 'pick pick-camera' : 'pick'}>
           {isToday ? (
-            <label className="dropzone">
+            <label className="dropzone pl(88)">
               <input ref={fileRef} type="file" className="dropzone-input" accept="image/*" capture="environment" onChange={choose} />
               <span className="cam-tile" aria-hidden="true"><CameraIcon className="icon" /></span>
               <span className="dropzone-title">拍照</span>
             </label>
           ) : null}
-          <label className={isToday ? 'dropzone px-xs' : 'dropzone'}>
+          <label className={isToday ? 'dropzone p-xs' : 'dropzone'}>
             <input ref={isToday ? undefined : fileRef} type="file" className="dropzone-input" accept="image/*" onChange={choose} />
             <span className="cam-tile" aria-hidden="true"><ImagesIcon className="icon" /></span>
             <span className="dropzone-title">{isToday ? '相簿' : '從相簿選'}</span>
