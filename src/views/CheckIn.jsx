@@ -161,22 +161,25 @@ function Upload({ day, isToday, store, reload }) {
         <div className="preview-wrap">
           <img className="preview" src={preview} alt="準備上傳的健身房照片" />
         </div>
-      ) : (
-        <div className={isToday ? 'pick pick-camera' : 'pick'}>
-          {isToday ? (
-            <label className="dropzone pl(88)">
+      ) : isToday ? (
+          <div className="shoot">
+            <label className="dropzone">
               <input ref={fileRef} type="file" className="dropzone-input" accept="image/*" capture="environment" onChange={choose} />
               <span className="cam-tile" aria-hidden="true"><CameraIcon className="icon" /></span>
               <span className="dropzone-title">拍照</span>
             </label>
-          ) : null}
-          <label className={isToday ? 'dropzone p-xs' : 'dropzone'}>
-            <input ref={isToday ? undefined : fileRef} type="file" className="dropzone-input" accept="image/*" onChange={choose} />
+            <label className="album">
+              <input type="file" className="album-input" accept="image/*" onChange={choose} />
+              <ImagesIcon className="icon" aria-hidden="true" />相簿
+            </label>
+          </div>
+        ) : (
+          <label className="dropzone">
+            <input ref={fileRef} type="file" className="dropzone-input" accept="image/*" onChange={choose} />
             <span className="cam-tile" aria-hidden="true"><ImagesIcon className="icon" /></span>
-            <span className="dropzone-title">{isToday ? '相簿' : '從相簿選'}</span>
+            <span className="dropzone-title">從相簿選</span>
           </label>
-        </div>
-      )}
+        )}
       <label className="input-group input-group-wrap note-field">
         <span className="note-label">一句話</span>
         <input className="input-group-field" maxLength={140} value={note} onChange={e => setNote(e.target.value)} placeholder={isToday ? '今天練腿' : '那天練了什麼'} />
