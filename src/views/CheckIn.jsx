@@ -25,7 +25,6 @@ export function CheckIn({ store, me, group, checkins, reactions, react, reload }
   // The day the panel below is about: today, unless an earlier day of this week was tapped.
   const day = picked >= monday && picked <= now ? picked : now
   const shown = mine.find(c => c.local_date === day)
-  const missed = week.some(d => d.date < now && !days.includes(d.date))
   const weekCount = week.filter(d => days.includes(d.date)).length
   const monthCount = days.filter(d => d >= monthStart(now)).length
   const goal = me.goal || WEEKLY_GOAL
@@ -62,7 +61,6 @@ export function CheckIn({ store, me, group, checkins, reactions, react, reload }
             )
           })}
         </ol>
-        {missed ? <p className="text-xs fg-text-muted m(0)">忘了打卡？點虛線的日子就能補。</p> : null}
       </section>
 
       {day !== now ? (
